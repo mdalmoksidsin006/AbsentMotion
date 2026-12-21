@@ -1,14 +1,14 @@
 name: build
 
 # Simplified from the original AbsentMotion workflow for a personal fork:
-# builds only the foss DEBUG apk (debug-signed, so it installs directly on a
+# builds only the compat + compat32 DEBUG apks (Android 8+, for phones below Android 13) (debug-signed, so it installs directly on a
 # phone). The original also builds compat + x86_64 + verify jobs and an
 # unsigned release apk, which cannot be installed as-is.
 on:
   workflow_dispatch:
 
 jobs:
-  foss-apk:
+  compat-apk:
     runs-on: ubuntu-latest
     timeout-minutes: 170
     container: debian:trixie
@@ -40,9 +40,11 @@ jobs:
           echo 'org.gradle.java.home=/usr/lib/jvm/java-21-openjdk-amd64' >> gradle.properties
       - name: Build Skia
         run: tools/build_skia.sh
-      - name: Build the foss debug APK
-        run: ./gradlew :app:assembleFossDebug --no-daemon
+      - name: Build the compat debug APKs
+        run: ./gradlew :app:assembleCompatDebug :app:assembleCompat32Debug --no-daemon
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: foss-apk
-          path: android/build/outputs/apk/foss/debug/*.apk
+          name: compat-apk
+          path: |
+            android/build/outputs/apk/compat/debug/*.apk
+            android/build/outputs/apk/compat32/debug/*.apk
