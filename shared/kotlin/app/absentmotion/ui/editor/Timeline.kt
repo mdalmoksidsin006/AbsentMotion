@@ -1321,10 +1321,30 @@ private class TimelineView(val state: EditorState, density: Density, private val
         return Offset(x, shownTop(row, layer.id) + rowH / 2)
     }
 
-    /** Layer row under a connect-drag drop point, or null outside the rows. */
+    /**
+     * Connect-drag drop target: the layer whose handle is nearest the finger
+     * (within a generous radius, so dropping on/near a handle always lands),
+     * else the layer row under the finger. Any layer can be a parent (a Null
+     * is the usual one, but shape -> shape etc. must connect too; build #5
+     * only accepted Null targets, so dragging onto another layer silently
+     * did nothing).
+     */
     fun connectDropLayer(at: Offset): Layer? {
+        val time = timeScale()
+        val nearest = visibleRows().mapNotNull { row ->
+            layerAt(row)?.let { layer -> layer to (at - connectAnchor(layer, row, time)).getDistance() }
+        }.minByOrNull { it.second }
+        if (nearest != null && nearest.second <= 44.dp.px) return nearest.first
         if (at.y < rulerH || at.y >= rowsBottom) return null
         return layerAt(rowAt(at.y))
+    }
+
+    /** Layer whose connect handle is nearest [at], if within grab radius. */
+    fun connectHitLayer(at: Offset): Layer? {
+        val time = timeScale()
+        return visibleRows().mapNotNull { row ->
+            layerAt(row)?.let { layer -> layer to (at - connectAnchor(layer, row, time)).getDistance() }
+        }.minByOrNull { it.second }?.takeIf { it.second <= 26.dp.px }?.first
     }
 
     fun visibleRows(): IntRange = TimelineMath.visibleRows(layers.size, rowH, rulerH, rowsBottom, scroll)
@@ -1454,8 +1474,10 @@ private class TimelineView(val state: EditorState, density: Density, private val
         val row = rowAt(at.y)
         val layer = layerAt(row) ?: return Hit.Empty
         val time = timeScale()
-        if (NullConnect.modeOn && !state.lookOnly && (at - connectAnchor(layer, row, time)).getDistance() <= 22.dp.px) {
-            return Hit.Connect(layer.id)
+        // Nearest handle wins, not just the row under the finger: handles sit
+        // on row centres 28dp apart, so a touch between rows used to miss.
+        if (NullConnect.modeOn && !state.lookOnly) {
+            connectHitLayer(at)?.let { return Hit.Connect(it.id) }
         }
         val left = time.x(layer.startTime.toFloat())
         val right = time.x(layer.endTime + 1f)
@@ -1682,13 +1704,20 @@ private class TimelineView(val state: EditorState, density: Density, private val
         if (drag == Drag.Lift) drop()
         if (drag == Drag.Lift) dropMove(lifted)
         if (drag == Drag.Connect) {
-            // Drop on a Null layer connects (parents) the dragged layer to
-            // it; dropping anywhere else leaves the old connection as it was.
+            // Drop on a layer (usually a Null) connects (parents) the dragged
+            // layer to it; dropping anywhere else leaves the old connection
+            // as it was. Any layer may be the parent: build #5 accepted only
+            // Null targets, so shape -> shape drags silently did nothing.
             val from = NullConnect.dragFrom
             val at = NullConnect.dragAt
             if (lifted && from != null && at != null) {
-                connectDropLayer(at)?.takeIf { it.kind == "nullobj" && it.id != from }?.let { target ->
-                    if (state.connectToParent(from, target.id)) onTick()
+                connectDropLayer(at)?.takeIf { it.id != from }?.let { target ->
+                    if (state.connectToParent(from, target.id)) {
+                        onTick()
+                        // Show the curved line + arrow so the user sees the
+                        // connection was made.
+                        NullConnect.showLines = true
+                    }
                 }
             }
             NullConnect.dragFrom = null
@@ -2467,10 +2496,10 @@ private fun DrawScope.drawNullConnections(view: TimelineView, time: TimeScale) {
         val dragAt = NullConnect.dragAt
         if (dragFrom != null && dragAt != null) {
             anchorOf(dragFrom)?.let { from ->
-                val overNull = view.connectDropLayer(dragAt)?.takeIf { it.kind == "nullobj" && it.id != dragFrom.id }
-                val to = overNull?.let { anchorOf(it) } ?: dragAt
-                drawConnectCurve(from, to, arrow = overNull != null)
-                if (overNull != null) drawCircle(Am.Accent, 13.dp.toPx(), to, style = Stroke(2.dp.toPx()))
+                val overTarget = view.connectDropLayer(dragAt)?.takeIf { it.id != dragFrom.id }
+                val to = overTarget?.let { anchorOf(it) } ?: dragAt
+                drawConnectCurve(from, to, arrow = overTarget != null)
+                if (overTarget != null) drawCircle(Am.Accent, 13.dp.toPx(), to, style = Stroke(2.dp.toPx()))
             }
         }
         if (NullConnect.modeOn) {

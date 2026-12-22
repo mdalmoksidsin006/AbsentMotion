@@ -38,10 +38,29 @@ jobs:
         run: |
           rm -rf third_party/whisper.cpp/models third_party/whisper.cpp/examples third_party/whisper.cpp/bindings third_party/ncnn/examples third_party/ncnn/benchmark third_party/ncnn/python third_party/ncnn/images
           echo 'org.gradle.java.home=/usr/lib/jvm/java-21-openjdk-amd64' >> gradle.properties
+      # Skia is pinned inside tools/build_skia.sh (COMMIT=...), not a git
+      # submodule, so the cache key hashes that script plus the GN args,
+      # sync helper and patches that shape the output. Cache the built
+      # libraries (third_party/skia/out) AND the headers CMake compiles
+      # against (include/, modules/, expat/icu externals): out/ alone would
+      # leave a cache-hit build with no Skia headers and break it.
+      - name: Cache Skia
+        id: skia-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            third_party/skia/out
+            third_party/skia/include
+            third_party/skia/modules
+            third_party/skia/third_party/externals/expat
+            third_party/skia/third_party/externals/icu
+          key: skia-compat-${{ runner.os }}-${{ hashFiles('tools/build_skia.sh', 'tools/skia-args.gn', 'tools/skia_sync.py', 'tools/skia-patches/**') }}
       - name: Build Skia
         # compat/compat32 flavors pass -DAM_COMPAT=ON, so CMake links Skia from
         # out/android-arm64-compat and out/android-arm-compat; the no-arg build
         # only produces out/android-arm64, which neither flavor uses.
+        # Skipped entirely on a cache hit; a miss builds exactly as before.
+        if: steps.skia-cache.outputs.cache-hit != 'true'
         run: |
           tools/build_skia.sh compat
           tools/build_skia.sh compat32

@@ -88,11 +88,25 @@ internal fun NullConnectIcon(active: Boolean, modifier: Modifier = Modifier) {
 /**
  * Resize bar above the play button (change list 23): drag vertically to make
  * the timeline taller / the preview smaller, or the other way round.
- * [onDrag] receives the vertical drag amount in dp (positive = dragged down).
+ * [onDragStart] fires once when the drag begins (capture the height then);
+ * [onDrag] receives the TOTAL vertical drag since the start in dp
+ * (positive = dragged down), so the caller sets an absolute height from
+ * start height + total instead of accumulating per-event deltas. The old
+ * per-event delta version captured a stale height in pointerInput(Unit)
+ * and the bar jittered back and forth (kapakapi).
  */
 @Composable
-internal fun TimelineResizeBar(description: String, modifier: Modifier = Modifier, onDrag: (Dp) -> Unit) {
+internal fun TimelineResizeBar(
+    description: String,
+    modifier: Modifier = Modifier,
+    onDragStart: () -> Unit = {},
+    onDragEnd: () -> Unit = {},
+    onDrag: (Dp) -> Unit,
+) {
     val density = LocalDensity.current
+    val start by androidx.compose.runtime.rememberUpdatedState(onDragStart)
+    val end by androidx.compose.runtime.rememberUpdatedState(onDragEnd)
+    val drag by androidx.compose.runtime.rememberUpdatedState(onDrag)
     Box(
         modifier
             .fillMaxWidth()
@@ -100,9 +114,15 @@ internal fun TimelineResizeBar(description: String, modifier: Modifier = Modifie
             .background(Am.TimelineBg)
             .semantics { contentDescription = description }
             .pointerInput(Unit) {
-                detectVerticalDragGestures { change, dragAmount ->
+                var total = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { total = 0f; start() },
+                    onDragEnd = { total = 0f; end() },
+                    onDragCancel = { total = 0f; end() },
+                ) { change, dragAmount ->
                     change.consume()
-                    onDrag(with(density) { dragAmount.toDp() })
+                    total += dragAmount
+                    drag(with(density) { total.toDp() })
                 }
             },
         contentAlignment = Alignment.Center,

@@ -219,10 +219,19 @@ private fun PhoneEditorBody(state: EditorState, onExit: () -> Unit, addLibrary: 
                 // Resize bar above the play button: drag to trade height
                 // between the preview box and the timeline.
                 var resizedLower by remember { mutableStateOf<Dp?>(null) }
+                var resizeStart by remember { mutableStateOf<Dp?>(null) }
+                var resizing by remember { mutableStateOf(false) }
                 val maxLower = maxOf(MinLower, available - EditorBars - MinPreview - ResizeBarHeight)
                 val wanted = (resizedLower ?: defaultLower).coerceIn(MinLower, maxLower)
-                TimelineResizeBar(stringResource(R.string.history_size), Modifier.enterFade(skip = shown)) { drag ->
-                    resizedLower = (wanted - drag).coerceIn(MinLower, maxLower)
+                TimelineResizeBar(
+                    stringResource(R.string.history_size),
+                    Modifier.enterFade(skip = shown),
+                    onDragStart = { resizeStart = wanted; resizing = true },
+                    onDragEnd = { resizing = false },
+                ) { total ->
+                    // Absolute from the height at drag start: no accumulation,
+                    // no stale-capture jitter.
+                    resizedLower = ((resizeStart ?: wanted) - total).coerceIn(MinLower, maxLower)
                 }
                 Box(Modifier.fillMaxWidth().height(46.dp).enterFade(skip = shown).tutorialTarget("playbar")) {
                     PlayBar(state, Modifier.fillMaxSize().tutorialGuard(any = true))
@@ -230,7 +239,12 @@ private fun PhoneEditorBody(state: EditorState, onExit: () -> Unit, addLibrary: 
                 }
                 val lower = lowerPanelHeight(available, wanted)
                 val scroll = androidx.compose.foundation.rememberScrollState()
-                LaunchedEffect(scroll) { androidx.compose.runtime.snapshotFlow { scroll.maxValue }.collect { scroll.scrollTo(it) } }
+                // Keep the panel end in view, but not while the resize bar is
+                // being dragged: scrolling on every height change there made
+                // the timeline jump (kapakapi) under the finger.
+                LaunchedEffect(scroll, resizing) {
+                    if (!resizing) androidx.compose.runtime.snapshotFlow { scroll.maxValue }.collect { scroll.scrollTo(it) }
+                }
                 Box(Modifier.fillMaxWidth().height(lower).enterFade(skip = shown).background(Am.TimelineBg).tutorialTarget("timeline").verticalScroll(scroll, enabled = lower < wanted)) {
                     Box(Modifier.fillMaxWidth().height(wanted)) {
                         Timeline(state, Modifier.fillMaxSize())

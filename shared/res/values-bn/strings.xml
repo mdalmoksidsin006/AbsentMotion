@@ -316,10 +316,10 @@
     <string name="settings_level_low">কম</string>
     <string name="settings_level_high">বেশি</string>
     <string name="settings_level_ultra">আল্ট্রা</string>
-    <string name="settings_preview_auto">অটো</string>
+    <string name="settings_preview_auto">Auto</string>
     <string name="settings_preview_full">পূর্ণ</string>
-    <string name="settings_preview_half">অর্ধেক</string>
-    <string name="settings_preview_quarter">এক-চতুর্থাংশ</string>
+    <string name="settings_preview_half">1/2</string>
+    <string name="settings_preview_quarter">1/4</string>
     <string name="settings_import_theme">থিম ফাইল ইমপোর্ট করুন…</string>
     <string name="settings_theme_read_failed">এই ফাইলটি পড়া যায়নি</string>
     <string name="settings_theme_open_failed">এই ফাইলটি খোলা যায়নি</string>

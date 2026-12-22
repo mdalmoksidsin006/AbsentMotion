@@ -66,8 +66,17 @@ internal fun PreviewModePanel(state: EditorState, modifier: Modifier = Modifier)
         ModeCell(cell, solo, { state.soloMode = (state.soloMode + 1) % 3 }, stringResource(R.string.a11y_solo)) { SoloIcon(state.soloMode, solo) }
         ModeCell(cell, cameraToggle, { state.cameraMode = !state.cameraMode }, stringResource(R.string.camerapanel_tab_camera_view)) { CameraIcon(state.cameraMode, cameraToggle) }
         val quality = state.settings.previewQuality
-        ModeCell(cell, true, { state.settings.previewQuality = PreviewQuality.entries[(quality.ordinal + 1) % PreviewQuality.entries.size] }) {
-            Text(stringResource(quality.label), color = if (quality == PreviewQuality.Auto) Color.White else Am.Accent, fontSize = deskSp(10f), maxLines = 1)
+        ModeCell(cell, true, { state.settings.previewQuality = PreviewQuality.entries[(quality.ordinal + 1) % PreviewQuality.entries.size] }, stringResource(R.string.preview_quality)) {
+            // Always the fraction itself (1/2, 1/4, 1/8, Auto), in every
+            // locale: the translated words (e.g. Bengali "ordhek") hid which
+            // quality was picked. Tap cycles through the four.
+            val text = when (quality) {
+                PreviewQuality.Half -> "1/2"
+                PreviewQuality.Quarter -> "1/4"
+                PreviewQuality.Eighth -> "1/8"
+                PreviewQuality.Auto -> "Auto"
+            }
+            Text(text, color = if (quality == PreviewQuality.Auto) Color.White else Am.Accent, fontSize = deskSp(10f), maxLines = 1)
         }
         val proxies = state.settings.useProxies
         ModeCell(cell, true, { state.settings.useProxies = !proxies }, stringResource(R.string.preview_use_proxies)) {

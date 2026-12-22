@@ -115,6 +115,7 @@ internal fun WideEditorBody(state: EditorState, onExit: () -> Unit, addLibrary: 
         }
         val defaultTimeline = (maxHeight - 88.dp - 260.dp).coerceIn(140.dp, 320.dp)
         var resizedTimeline by remember { mutableStateOf<Dp?>(null) }
+        var resizeStart by remember { mutableStateOf<Dp?>(null) }
         val maxTimeline = maxOf(140.dp, maxHeight - 88.dp - 18.dp - 140.dp)
         val timeline = (resizedTimeline ?: defaultTimeline).coerceIn(140.dp, maxTimeline)
         val textEdit = state.panel == EditorPanel.EditText && state.selectedId?.let { state.scene.layer(it) }?.kind == "text"
@@ -135,8 +136,11 @@ internal fun WideEditorBody(state: EditorState, onExit: () -> Unit, addLibrary: 
                 }
                 if (side) SidePanels(state, addLibrary, textEdit, textUi, Modifier.align(Alignment.CenterEnd))
             }
-            TimelineResizeBar(stringResource(R.string.history_size)) { drag ->
-                resizedTimeline = (timeline - drag).coerceIn(140.dp, maxTimeline)
+            TimelineResizeBar(
+                stringResource(R.string.history_size),
+                onDragStart = { resizeStart = timeline },
+            ) { total ->
+                resizedTimeline = ((resizeStart ?: timeline) - total).coerceIn(140.dp, maxTimeline)
             }
             Box(Modifier.fillMaxWidth().height(46.dp).background(Am.TimelineBg)) {
                 PlayBar(state, Modifier.align(Alignment.Center).widthIn(max = 560.dp).fillMaxSize().tutorialTarget("playbar").tutorialGuard(any = true))
