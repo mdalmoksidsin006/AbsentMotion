@@ -231,7 +231,9 @@ private fun PhoneEditorBody(state: EditorState, onExit: () -> Unit, addLibrary: 
                 ) { total ->
                     // Absolute from the height at drag start: no accumulation,
                     // no stale-capture jitter.
-                    resizedLower = ((resizeStart ?: wanted) - total).coerceIn(MinLower, maxLower)
+                    // Quantize to 2dp steps so a drag does not recompose the
+                    // whole editor body on every pointer event.
+                    resizedLower = (((resizeStart ?: wanted) - total).value / 2f).let { (kotlin.math.round(it) * 2f).dp }.coerceIn(MinLower, maxLower)
                 }
                 Box(Modifier.fillMaxWidth().height(46.dp).enterFade(skip = shown).tutorialTarget("playbar")) {
                     PlayBar(state, Modifier.fillMaxSize().tutorialGuard(any = true))

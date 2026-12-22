@@ -6,12 +6,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import app.absentmotion.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.absentmotion.audio.Waveforms
@@ -49,16 +50,16 @@ internal fun DrawScope.drawAudioBar(outline: Path, layer: Layer, left: Float, ri
     val to = min(right, size.width + 2 * radius)
     if (from >= to) return
     drawRect(AudioShadow, Offset(from, bottom - radius), Size(to - from, radius + 2.dp.toPx()))
-    outline.rewind()
-    outline.addRoundRect(RoundRect(from, top, to, bottom, CornerRadius(radius)))
-    clipPath(outline) {
-        drawRect(AudioBar, Offset(from, top), Size(to - from, bottom - top))
+    drawRoundRect(AudioBar, Offset(from, top), Size(to - from, bottom - top), CornerRadius(radius))
+    clipRect(left = from, top = top, right = to, bottom = bottom) {
         // Waveform lives only under the audio layer: a baseline along the
         // bottom of the audio bar, with peaks rising from it where a beat
         // hits (higher for a harder beat). See AudioPeaks.beatPeak.
+        // All columns go into one Path: one draw op per audio row per frame
+        // instead of ~180 separate lines.
         val base = bottom - 2.dp.toPx()
         drawLine(AudioWave.copy(alpha = 0.6f), Offset(from, base), Offset(to, base), 1.dp.toPx())
-        val peaks = layer.node["src"]?.let { Waveforms.peaks(it) } ?: return@clipPath
+        val peaks = layer.node["src"]?.let { Waveforms.peaks(it) } ?: return@clipRect
         val timing = timingOf(layer)
         val loopFrom = layer.loopStart?.toDouble()
         val inMs = loopFrom ?: layer.node["inTime"]?.finiteDouble() ?: 0.0
@@ -66,16 +67,20 @@ internal fun DrawScope.drawAudioBar(outline: Path, layer: Layer, left: Float, ri
         val span = (outMs - inMs).coerceAtLeast(1.0).takeIf { loopFrom != null && outMs != Double.MAX_VALUE }
         val column = 2.dp.toPx()
         val room = (bottom - top) - 5.dp.toPx()
+        val minHeight = 0.5.dp.toPx()
+        outline.rewind()
         var x = left + column * kotlin.math.floor((from - left) / column)
         while (x < to) {
             val raw = timing.mediaMs((x - left) / pxPerMs.toDouble())
             val a = span?.let { inMs + ((raw - inMs) % it + it) % it } ?: raw
             val b = a + timing.mediaMs((x + column - left) / pxPerMs.toDouble()) - raw
             if (a >= inMs && a < outMs) {
-                val height = max(0.5.dp.toPx(), peaks.beatPeak(a, max(a, b)) * room)
-                drawLine(AudioWave, Offset(x + column / 2, base - height), Offset(x + column / 2, base), column * 0.6f)
+                val height = max(minHeight, peaks.beatPeak(a, max(a, b)) * room)
+                outline.moveTo(x + column / 2, base - height)
+                outline.lineTo(x + column / 2, base)
             }
             x += column
         }
+        drawPath(outline, AudioWave, style = Stroke(column * 0.6f, cap = StrokeCap.Butt))
     }
 }

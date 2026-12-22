@@ -2701,18 +2701,22 @@ private fun DrawScope.drawRuler(time: TimeScale, fps: Int, lastFrame: Int, tickF
     val width = TickWidth.toPx()
     val firstSecond = floor(time.time(0f) / 1000f).toInt().coerceAtLeast(0)
     val lastSecond = min(floor(time.time(size.width) / 1000f).toInt(), lastFrame / fps)
+    // One Path for every tick: a single draw op instead of up to ~120 rects.
+    val ticks = Path()
     for (second in firstSecond..lastSecond) {
         for (i in 0 until fps step tickFrames) {
             val frame = second * fps + i
-            if (frame > lastFrame) return
+            if (frame > lastFrame) break
             val height = when {
                 i == 0 -> TickSecond
                 i * 2 == fps -> TickHalfSecond
                 else -> TickShort
-            }
-            drawRect(TickColor, Offset(time.x(TimelineMath.frameTimeMs(frame, fps)), 0f), Size(width, height.toPx()))
+            }.toPx()
+            val x = time.x(TimelineMath.frameTimeMs(frame, fps))
+            ticks.addRect(androidx.compose.ui.geometry.Rect(x, 0f, x + width, height))
         }
     }
+    drawPath(ticks, TickColor)
 }
 
 private fun DrawScope.drawRetimeMarks(scene: Scene, time: TimeScale) {
@@ -2814,9 +2818,7 @@ internal fun Layer.usesMissing(missing: Set<String>) = missing.isNotEmpty() && n
 private val MissingShade = Color(0xF0595959)
 
 private fun DrawScope.drawMissingBar(outline: Path, left: Float, right: Float, top: Float, bottom: Float, labelLeft: Float): Float {
-    outline.rewind()
-    outline.addRoundRect(RoundRect(left, top, right, bottom, CornerRadius(BarRadius.toPx())))
-    clipPath(outline) { drawRect(MissingShade, Offset(left, top), Size(right - left, bottom - top)) }
+    drawRoundRect(MissingShade, Offset(left, top), Size(right - left, bottom - top), CornerRadius(BarRadius.toPx()))
     val r = (bottom - top) * 0.22f
     val c = Offset(max(labelLeft, left) + 6.dp.toPx() + r, (top + bottom) / 2)
     drawNoEntry(c, r)
@@ -2836,19 +2838,17 @@ private fun DrawScope.drawBar(outline: Path, layer: Layer, left: Float, right: F
     val to = min(right, size.width + 2 * radius)
     if (from >= to) return
     drawRect(BarShadow, Offset(from, bottom - radius), Size(to - from, radius + BarShadowHeight.toPx()))
-    outline.rewind()
-    outline.addRoundRect(RoundRect(from, top, to, bottom, CornerRadius(radius)))
+    val fill = layer.mediaFill
     val colour = when {
-        layer.mediaFill?.video == true -> VideoBar
-        layer.mediaFill != null -> PhotoBar
+        fill?.video == true -> VideoBar
+        fill != null -> PhotoBar
         layer.kind == "camera" -> CameraBar
         layer.kind == "nullobj" -> NullBar
         layer.kind == "text" -> TextBar
         else -> Am.LayerBar
     }
-    clipPath(outline) {
-        drawRect(colour, Offset(from, top), Size(to - from, bottom - top))
-    }
+    // Direct round-rect: a path clip per row per frame is costly on weak GPUs.
+    drawRoundRect(colour, Offset(from, top), Size(to - from, bottom - top), CornerRadius(radius))
 }
 
 private fun DrawScope.drawKeyframes(frames: List<Int>, scene: Scene, selected: Boolean, frame: Int, time: TimeScale, left: Float, right: Float, centre: Float, outline: Path, appear: Float = 1f, held: Int? = null, hoverKey: Int? = null) {

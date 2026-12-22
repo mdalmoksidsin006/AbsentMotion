@@ -165,18 +165,20 @@ fun Preview(state: EditorState, modifier: Modifier = Modifier, reserveEnd: Dp = 
         var slow = 0
         var seen = state.engine.renders
         while (state.playing) {
-            kotlinx.coroutines.delay(250)
+            kotlinx.coroutines.delay(120)
             val now = state.engine.renders
             if (now == seen) continue
             seen = now
             val budget = (2000.0 / state.scene.fps.coerceAtLeast(1)).coerceAtMost(66.7)
             val last = state.engine.lastRenderMs
             slow = if (last > budget) slow + 1 else 0
-            if (slow >= 4 && playDivisor < PreviewQuality.Eighth.divisor) { playDivisor *= 2; slow = 0 }
+            if (slow >= 2 && playDivisor < PreviewQuality.Eighth.divisor) { playDivisor *= 2; slow = 0 }
         }
     }
     val auto = state.settings.previewQuality == PreviewQuality.Auto
-    // Auto starts lower on weak devices, then adapts to measured render time (1/1 when settled and fast).
+    // Auto starts lower on weak devices, then adapts to measured render time.
+    // Weak devices settle at 1/2 instead of 1/1: a full-res settled frame is
+    // 16x the pixels of 1/4 and forces a surface resize on every scrub stop.
     var autoDivisor by remember { mutableIntStateOf(if (state.settings.weakComputer) PreviewQuality.Quarter.divisor else 1) }
     var autoSettled by remember { mutableStateOf(true) }
     LaunchedEffect(auto) {
@@ -185,7 +187,7 @@ fun Preview(state: EditorState, modifier: Modifier = Modifier, reserveEnd: Dp = 
         var quick = 0
         var seen = state.engine.renders
         while (true) {
-            kotlinx.coroutines.delay(200)
+            kotlinx.coroutines.delay(100)
             val now = state.engine.renders
             if (now == seen || autoSettled) continue
             seen = now
@@ -200,11 +202,11 @@ fun Preview(state: EditorState, modifier: Modifier = Modifier, reserveEnd: Dp = 
         if (!auto) return@LaunchedEffect
         snapshotFlow { Triple(state.timeMs, state.playing, gesture) }.collectLatest { (_, playing, moving) ->
             autoSettled = false
-            if (!playing && moving == IDLE) { kotlinx.coroutines.delay(300); autoSettled = true }
+            if (!playing && moving == IDLE) { kotlinx.coroutines.delay(700); autoSettled = true }
         }
     }
     val divisor = when {
-        auto -> if (autoSettled) 1 else autoDivisor
+        auto -> if (autoSettled) (if (state.settings.weakComputer) PreviewQuality.Half.divisor else 1) else autoDivisor
         state.settings.quickerWhileMoving && (state.playing || gesture != IDLE) -> PreviewQuality.Quarter.divisor
         state.playing -> maxOf(state.settings.previewQuality.divisor, playDivisor)
         else -> state.settings.previewQuality.divisor

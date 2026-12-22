@@ -90,6 +90,7 @@ class EngineThread(private val background: Int, context: Context? = null, privat
     @Volatile private var requestedView: PreviewView? = null
     @Volatile private var drawing: PreviewView? = null
     @Volatile private var playing = false
+    @Volatile private var lastViewMs = 0L
     private val effectCatalog = MutableStateFlow(EffectCatalog(message = AppText.get(R.string.engine_loading_effects)))
     private val effectsFlow = effectCatalog.asStateFlow()
     val effects: StateFlow<EffectCatalog> get() { ensureEffects(); return effectsFlow }
@@ -253,7 +254,7 @@ class EngineThread(private val background: Int, context: Context? = null, privat
                         priorityDone = true
                         requestRender()
                     }
-                    while (playing && !closed) kotlinx.coroutines.delay(50)
+                    while ((playing || System.currentTimeMillis() - lastViewMs < 800) && !closed) kotlinx.coroutines.delay(50)
                     if (closed) break
                 }
                 withContext(dispatcher) {
@@ -659,6 +660,7 @@ class EngineThread(private val background: Int, context: Context? = null, privat
     }
 
     fun setView(view: PreviewView): Long {
+        lastViewMs = System.currentTimeMillis()
         drawing?.let { if (it != view) NativeEngine.nativeStopPreview() }
         requestedView = view
         synchronized(shown) { shown.lastOrNull()?.view = view }

@@ -67,14 +67,46 @@ class AudioPeaks(val data: ByteArray) {
      * and rises higher the harder the beat is. A small share of the raw peak
      * is kept so quiet audio still shows a faint shape.
      */
+    // Beat strength per bin, computed once when the peaks load (on the
+    // waveform worker thread) instead of rescanning the lookback window for
+    // every timeline column on every frame.
+    private val beatData = ByteArray(data.size).also { out ->
+        for (i in data.indices) {
+            val here = (data[i].toInt() and 0xFF) / 255f
+            var before = 0f
+            val from = maxOf(0, i - (BEAT_LOOKBACK_MS / BIN_MS).toInt())
+            for (j in from until i) before = maxOf(before, (data[j].toInt() and 0xFF) / 255f)
+            val beat = ((here - before).coerceAtLeast(0f) * BEAT_GAIN).coerceIn(0f, 1f)
+            out[i] = (maxOf(beat, here * 0.12f).coerceIn(0f, 1f) * 255f).toInt().toByte()
+        }
+    }
+
+    private val beatLod16 = ByteArray((beatData.size + 15) / 16).also { out ->
+        for (i in out.indices) {
+            var m = 0
+            val end = minOf(beatData.size, (i + 1) * 16)
+            for (j in i * 16 until end) m = maxOf(m, beatData[j].toInt() and 0xFF)
+            out[i] = m.toByte()
+        }
+    }
+
     fun beatPeak(fromMs: Double, toMs: Double): Float {
-        if (data.isEmpty()) return 0f
-        val here = peak(fromMs, toMs)
-        if (here <= 0f) return 0f
-        val before = peak(maxOf(0.0, fromMs - BEAT_LOOKBACK_MS), maxOf(0.0, fromMs - BIN_MS))
-        val jump = (here - before).coerceAtLeast(0f)
-        val beat = (jump * BEAT_GAIN).coerceIn(0f, 1f)
-        return maxOf(beat, here * 0.12f).coerceIn(0f, 1f)
+        if (beatData.isEmpty()) return 0f
+        val a = (fromMs / BIN_MS).toInt().coerceIn(0, beatData.size - 1)
+        val b = (toMs / BIN_MS).toInt().coerceIn(a, beatData.size - 1)
+        var best = 0
+        if (b - a >= 32) {
+            val la = a / 16
+            val lb = b / 16
+            if (lb - la >= 2) {
+                for (i in a until (la + 1) * 16) best = maxOf(best, beatData[i].toInt() and 0xFF)
+                for (i in la + 1 until lb) best = maxOf(best, beatLod16[i].toInt() and 0xFF)
+                for (i in lb * 16..b) best = maxOf(best, beatData[i].toInt() and 0xFF)
+                return best / 255f
+            }
+        }
+        for (i in a..b) best = maxOf(best, beatData[i].toInt() and 0xFF)
+        return best / 255f
     }
 
     companion object {
