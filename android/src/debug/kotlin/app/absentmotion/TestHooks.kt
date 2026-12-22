@@ -47,7 +47,7 @@ internal object TestHooks {
 
     fun newIntent(activity: MainActivity, intent: Intent) {
         keepShared(activity, intent)
-        if (intent.hasExtra("xml") || intent.hasExtra("aaccheck") || intent.hasExtra("devicecheck") || intent.hasExtra("capcheck") || intent.hasExtra("aicheck") || intent.hasExtra("enhancecheck") || intent.hasExtra("aismoothcheck") || intent.hasExtra("aismoothtrim") || intent.hasExtra("aidownload") || intent.hasExtra("hqinstall") || intent.hasExtra("hqremove") || intent.hasExtra("dlcheck") || intent.hasExtra("dlget")) {
+        if (intent.hasExtra("xml") || intent.hasExtra("aaccheck") || intent.hasExtra("devicecheck") || intent.hasExtra("capcheck") || intent.hasExtra("aicheck") || intent.hasExtra("aidownload") || intent.hasExtra("hqinstall") || intent.hasExtra("hqremove") || intent.hasExtra("dlcheck") || intent.hasExtra("dlget")) {
             activity.setIntent(intent)
             start(activity)
             return
@@ -221,27 +221,6 @@ internal object TestHooks {
                 try { checkAi(activity, mode != "cpu") }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (e: Throwable) { Log.e("AMAi", "failed", e) }
-            }
-        }
-        intent.getStringExtra("enhancecheck")?.let { path ->
-            scope.launch {
-                try { checkEnhance(activity, path, (intent.getStringExtra("modes") ?: "upscale2").split(',')) }
-                catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                catch (e: Throwable) { Log.e("AMAi", "enhance failed", e) }
-            }
-        }
-        intent.getStringExtra("aismoothcheck")?.let { path ->
-            scope.launch {
-                try { checkSmooth(activity, path, (intent.getStringExtra("levels") ?: "Low").split(',')) }
-                catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                catch (e: Throwable) { Log.e("AMAi", "aismooth failed", e) }
-            }
-        }
-        intent.getStringExtra("aismoothtrim")?.let { path ->
-            scope.launch {
-                try { checkSmoothTrim(activity, path, intent.getIntExtra("from", 1000), intent.getIntExtra("to", 3000)) }
-                catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                catch (e: Throwable) { Log.e("AMAi", "smoothtrim failed", e) }
             }
         }
         intent.getStringExtra("videocutcheck")?.let { path ->
@@ -482,8 +461,8 @@ internal object TestHooks {
     private fun exportForTest(activity: MainActivity, kindName: String, scene: Scene, frame: Int) {
         val intent = activity.intent
         val engine = activity.engine
-        val kind = mapOf("video" to ExportKind.Video, "gif" to ExportKind.Gif, "frame" to ExportKind.Frame, "frameas" to ExportKind.FrameAs, "sequence" to ExportKind.Sequence,
-            "xml" to ExportKind.Xml, "package" to ExportKind.Package, "audio" to ExportKind.Audio)[kindName] ?: run { Log.e("AMExport", "unknown kind $kindName"); return }
+        val kind = mapOf("video" to ExportKind.Video, "frame" to ExportKind.Frame, "audio" to ExportKind.Audio)[kindName]
+            ?: run { Log.e("AMExport", "unknown kind $kindName"); return }
         var s = defaultSettings(kind, scene)
         intent.takeIf { it.hasExtra("short") }?.let { s = s.copy(shortSide = it.getIntExtra("short", s.shortSide)) }
         intent.takeIf { it.hasExtra("fps") }?.let { s = s.copy(fps = it.getIntExtra("fps", s.fps)) }
@@ -507,24 +486,21 @@ internal object TestHooks {
         intent.takeIf { it.hasExtra("channels") }?.let { a = a.copy(channels = it.getIntExtra("channels", a.channels)) }
         s = s.copy(audio = a)
         val dir = activity.getExternalFilesDir(null)!!
-        val ext = mapOf(ExportKind.Video to s.fixedFormat(app.absentmotion.platform.platformSdk).container.ext, ExportKind.Audio to s.audioFormat.ext, ExportKind.Gif to "gif", ExportKind.Frame to "png", ExportKind.FrameAs to s.image.ext, ExportKind.Xml to "xml", ExportKind.Package to "absproj")
-        val name = if (kind == ExportKind.Sequence) "export.seq" else "export"
+        val ext = mapOf(ExportKind.Video to s.fixedFormat(app.absentmotion.platform.platformSdk).container.ext, ExportKind.Audio to s.audioFormat.ext, ExportKind.Frame to "png")
+        val name = "export"
         val job = activity.lifecycleScope.launch {
             try {
                 if (kind == ExportKind.Video) {
                     val probe = app.absentmotion.export.DeviceCapabilities.of(activity.applicationContext).load()?.probe
                     Log.i("AMExport", "estimate ms=${app.absentmotion.export.ExportTimes(activity.applicationContext).estimateMs(s.fixedFormat(app.absentmotion.platform.platformSdk), scene, probe)}")
                 }
-                if (kind == ExportKind.Gif) Log.i("AMExport", "estimate ms=" + app.absentmotion.export.gifTimeMs(
-                    app.absentmotion.export.gifFrameCount(scene, s.fps), app.absentmotion.export.measureGif(engine, scene, s),
-                    app.absentmotion.export.ExportTimes(activity.applicationContext).estimateMs(s, scene)))
                 val started = SystemClock.elapsedRealtime()
                 val mediaStore = intent.getBooleanExtra("mediastore", false)
                 val result = Exporter(activity.applicationContext, engine, if (mediaStore) app.absentmotion.export.MediaStoreExport(activity.applicationContext) else FolderExport(dir))
                     .export(kind, scene, s, frame, name) { }
                 result.verification?.let { Log.i("AMExport", "verify " + app.absentmotion.export.verificationSummary(it)) }
                 if (mediaStore) Log.i("AMExport", "done " + result.uris.joinToString(" "))
-                else Log.i("AMExport", "done " + File(dir, if (kind == ExportKind.Sequence) name else "$name.${ext[kind]}").path + " ms=" + (SystemClock.elapsedRealtime() - started))
+                else Log.i("AMExport", "done " + File(dir, "$name.${ext[kind]}").path + " ms=" + (SystemClock.elapsedRealtime() - started))
             } catch (e: Throwable) {
                 Log.e("AMExport", "failed", e)
             }

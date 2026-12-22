@@ -16,18 +16,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -41,7 +37,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,19 +46,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isCtrlPressed
-import androidx.compose.ui.input.key.isMetaPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -90,12 +76,9 @@ import app.absentmotion.library.alightPreviewHttp
 import app.absentmotion.library.isAlightShare
 import app.absentmotion.library.projectFileHttp
 import app.absentmotion.library.projectFileLink
-import app.absentmotion.library.projectQrBatch
 import app.absentmotion.library.withProjectLinkFile
 import app.absentmotion.model.Scene
-import app.absentmotion.platform.Context
 import app.absentmotion.platform.LocalContext
-import android.provider.OpenableColumns
 import app.absentmotion.platform.MobileDataRefused
 import app.absentmotion.platform.Uri
 import app.absentmotion.ui.AppDialog
@@ -115,10 +98,6 @@ import java.net.URI
 import kotlin.math.roundToInt
 
 private enum class LinkDialogStep { Input, Running, Done, Failed }
-
-private fun qrPictureName(context: Context, uri: Uri): String =
-    runCatching { context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } }.getOrNull()
-        ?: uri.lastPathSegment ?: uri.toString()
 
 internal fun linkSceneDetails(scene: Scene, fileSize: Long = 0L, author: String? = null): String? {
     val size = aspectName(scene.width, scene.height) ?: "${scene.width}x${scene.height}"
@@ -148,9 +127,6 @@ internal fun ProjectLinkDialog(
     var failure by remember { mutableStateOf<String?>(null) }
     var active by remember { mutableStateOf<TrustedHttp?>(null) }
     var importJob by remember { mutableStateOf<Job?>(null) }
-    var scanning by remember { mutableStateOf(false) }
-    var qrLinks by remember { mutableStateOf(emptyList<URI>()) }
-    var ticked by remember { mutableStateOf(emptySet<URI>()) }
     var failures by remember { mutableStateOf(emptyList<Pair<URI, String>>()) }
 
     var progress by remember { mutableFloatStateOf(0f) }
@@ -167,7 +143,7 @@ internal fun ProjectLinkDialog(
     var importedCount by remember { mutableIntStateOf(0) }
     var lastImportedTitle by remember { mutableStateOf("") }
 
-    val busy = scanning || importJob != null
+    val busy = importJob != null
     val bodyScroll = rememberScrollState()
     val link = remember(value) { parseLink(value) }
     val share = link?.takeIf { isAlightShare(it) && alightPage(alightHttps(it)) }
@@ -195,68 +171,10 @@ internal fun ProjectLinkDialog(
     DisposableEffect(previewHttp) { onDispose { previewHttp?.abort() } }
     DisposableEffect(Unit) { onDispose { active?.abort() } }
 
-    val qrPreviews = remember(qrLinks) { mutableStateMapOf<URI, Pair<AlightLinkPreview, ImageBitmap?>>() }
-    val qrPreviewHttp = remember(qrLinks) { if (qrLinks.any(::isAlightShare)) alightPreviewHttp() else null }
-    LaunchedEffect(qrPreviewHttp) {
-        if (qrPreviewHttp == null) return@LaunchedEffect
-        for (candidate in qrLinks.filter(::isAlightShare)) {
-            try {
-                val result = runInterruptible(Dispatchers.IO) {
-                    val card = alightLinkPreview(candidate, qrPreviewHttp) ?: return@runInterruptible null
-                    card to decodeCommunityThumb(card.thumbnail)
-                }
-                if (result != null) qrPreviews[candidate] = result
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-            }
-        }
-    }
-    DisposableEffect(qrPreviewHttp) { onDispose { qrPreviewHttp?.abort() } }
-
     val edit: (String) -> Unit = {
         value = it.take(8193)
         failure = null
-        qrLinks = emptyList()
-        ticked = emptySet()
         failures = emptyList()
-    }
-    val scan: (List<Uri>) -> Unit = { uris ->
-        if (!scanning && importJob == null && uris.isNotEmpty()) {
-            scanning = true
-            failure = null
-            scope.launch {
-                val found = try {
-                    uris.map { uri ->
-                        try {
-                            runInterruptible(Dispatchers.IO) { readProjectQrPicture(context, uri) }
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            emptyList()
-                        }
-                    }
-                } finally {
-                    scanning = false
-                }
-                val batch = projectQrBatch(found)
-                val candidates = batch.links
-                when (candidates.size) {
-                    0 -> edit(value)
-                    1 -> edit(candidates.first().toString())
-                    else -> {
-                        edit("")
-                        qrLinks = candidates
-                        ticked = candidates.toSet()
-                    }
-                }
-                failure = when {
-                    batch.missed.isEmpty() -> null
-                    uris.size == 1 -> context.getString(R.string.project_link_qr_none)
-                    else -> context.getString(R.string.project_link_qr_missed, batch.missed.joinToString(", ") { qrPictureName(context, uris[it]) })
-                }
-            }
-        }
     }
     val close: () -> Unit = {
         active?.abort()
@@ -265,12 +183,10 @@ internal fun ProjectLinkDialog(
     }
     LaunchedEffect(Unit) {
         ProjectLinkStart.takeText()?.takeIf { it.isNotBlank() }?.let(edit)
-        ProjectLinkStart.takePictures().takeIf { it.isNotEmpty() }?.let(scan)
     }
-    val chosen = if (qrLinks.isEmpty()) listOfNotNull(link) else qrLinks.filter { it in ticked }
+    val chosen = listOfNotNull(link)
     val startImport = {
-        if (chosen.isNotEmpty() && importJob == null && !scanning) {
-            val batch = qrLinks.isNotEmpty()
+        if (chosen.isNotEmpty() && importJob == null) {
             val list = chosen
             failure = null
             failures = emptyList()
@@ -297,12 +213,11 @@ internal fun ProjectLinkDialog(
                             itemProgress = maxOf(itemProgress, local.coerceIn(0f, 1f))
                             progress = maxOf(progress, (base + span * itemProgress).coerceIn(0f, 1f))
                         }
-                        val card = if (batch) qrPreviews[candidate] else null
-                        var latestTitle = if (batch) card?.first?.title ?: projectQrLabel(candidate) else preview?.title ?: projectQrLabel(candidate)
+                        var latestTitle = preview?.title ?: projectLinkLabel(candidate)
                         var latestTemplate = false
                         activeTitle = latestTitle
-                        activeDetail = if (batch) card?.first?.description else preview?.description
-                        activePicture = if (batch) card?.second else picture
+                        activeDetail = preview?.description
+                        activePicture = picture
                         downloadDone = 0L
                         downloadTotal = -1L
                         var http: TrustedHttp? = null
@@ -397,12 +312,6 @@ internal fun ProjectLinkDialog(
                             delay(180)
                             step = LinkDialogStep.Done
                         }
-                        batch -> {
-                            failures = failed
-                            ticked = failed.mapTo(linkedSetOf()) { it.first }
-                            failure = null
-                            step = LinkDialogStep.Failed
-                        }
                         else -> {
                             failure = failed.single().second
                             step = LinkDialogStep.Failed
@@ -426,7 +335,7 @@ internal fun ProjectLinkDialog(
 
     AppDialog(
         onDismissRequest = close,
-        modifier = projectQrDropTarget(!busy && step == LinkDialogStep.Input, scan),
+        modifier = Modifier,
         properties = DialogProperties(dismissOnClickOutside = step != LinkDialogStep.Running),
         title = {
             when (step) {
@@ -438,14 +347,13 @@ internal fun ProjectLinkDialog(
                         Icon(PanelIcons.Check, null, Modifier.size(18.dp), tint = Am.OnAccent)
                     }
                     Text(
-                        if (importedCount <= 1) stringResource(R.string.project_link_imported, lastImportedTitle.ifBlank { activeTitle })
-                        else pluralStringResource(R.plurals.project_link_imported_many, importedCount, importedCount),
+                        stringResource(R.string.project_link_imported, lastImportedTitle.ifBlank { activeTitle }),
                         color = Am.Navy, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, textAlign = TextAlign.Start,
                         maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                 }
                 LinkDialogStep.Failed -> Text(
-                    stringResource(R.string.project_link_qr_failed),
+                    stringResource(R.string.community_download_failed),
                     color = Am.Navy, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, textAlign = TextAlign.Center,
                 )
                 else -> Text(
@@ -468,19 +376,13 @@ internal fun ProjectLinkDialog(
                     ) {
                         OutlinedTextField(
                             value, edit,
-                            Modifier.fillMaxWidth().onPreviewKeyEvent { key ->
-                                if (busy || key.type != KeyEventType.KeyDown || key.key != Key.V || !(key.isCtrlPressed || key.isMetaPressed)) return@onPreviewKeyEvent false
-                                val picture = app.absentmotion.platform.clipboardPicture(context) ?: return@onPreviewKeyEvent false
-                                scan(listOf(picture))
-                                true
-                            },
+                            Modifier.fillMaxWidth(),
                             shape = shape,
                             label = { Text(stringResource(R.string.project_link_url), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             trailingIcon = {
                                 IconButton(
                                     onClick = {
-                                        val picture = app.absentmotion.platform.clipboardPicture(context)
-                                        if (picture != null) scan(listOf(picture)) else alightLinkIn(clipboard.getText()?.text.orEmpty())?.let(edit)
+                                        alightLinkIn(clipboard.getText()?.text.orEmpty())?.let(edit)
                                     },
                                     enabled = !busy,
                                 ) {
@@ -509,26 +411,8 @@ internal fun ProjectLinkDialog(
                         )
                         preview?.let { LinkPreviewCard(it, picture) }
                         failure?.let { Text(it, color = Am.HomeInk) }
-                        if (scanning || lookingUp) {
+                        if (lookingUp) {
                             LinearProgressIndicator(Modifier.fillMaxWidth(), color = Am.Accent, trackColor = Am.HomeLine)
-                        }
-                        if (failures.isNotEmpty()) {
-                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(stringResource(R.string.project_link_qr_failed), color = Am.Navy, fontWeight = FontWeight.SemiBold)
-                                for ((candidate, reason) in failures) {
-                                    Text(candidate.toString(), color = Am.HomeInk, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    Text(reason, color = Am.HomeMid, fontSize = 12.sp)
-                                }
-                            }
-                        }
-                        if (qrLinks.isNotEmpty()) {
-                            Text(stringResource(R.string.project_link_qr_found, qrLinks.size), color = Am.Navy, fontWeight = FontWeight.SemiBold)
-                            for (candidate in qrLinks) {
-                                val card = qrPreviews[candidate]
-                                ProjectQrRow(card?.first?.title ?: projectQrLabel(candidate), card?.second, candidate in ticked, !busy) { checked ->
-                                    ticked = if (checked) ticked + candidate else ticked - candidate
-                                }
-                            }
                         }
                     }
 
@@ -595,7 +479,7 @@ internal fun ProjectLinkDialog(
         confirmButton = {
             when (step) {
                 LinkDialogStep.Input -> DialogPill(
-                    if (qrLinks.isEmpty()) stringResource(R.string.desk_import) else stringResource(R.string.project_link_qr_import_count, chosen.size),
+                    stringResource(R.string.desk_import),
                     enabled = chosen.isNotEmpty() && !busy,
                     onClick = startImport,
                 )
@@ -621,29 +505,9 @@ internal fun ProjectLinkDialog(
     )
 }
 
-private fun projectQrLabel(link: URI): String =
+private fun projectLinkLabel(link: URI): String =
     if (isAlightShare(link)) link.host.orEmpty()
     else link.path.orEmpty().substringAfterLast('/').ifBlank { link.host.orEmpty() }
-
-@Composable
-private fun ProjectQrRow(title: String, picture: ImageBitmap?, checked: Boolean, enabled: Boolean, onChecked: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).background(Am.HomeBg)
-            .toggleable(checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChecked)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Checkbox(
-            checked, null, enabled = enabled,
-            colors = CheckboxDefaults.colors(checkedColor = Am.Navy, uncheckedColor = Am.HomeMid, checkmarkColor = Am.OnNavy),
-        )
-        if (picture != null) {
-            Image(picture, null, Modifier.size(42.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Fit)
-        }
-        Text(title, Modifier.weight(1f), color = Am.HomeInk, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    }
-}
 
 @Composable
 private fun LinkPreviewCard(preview: AlightLinkPreview, picture: ImageBitmap?) {

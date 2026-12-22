@@ -118,7 +118,7 @@ fun EditorState.addAdjustment() {
         XmlNode("property", mapOf("name" to name, "type" to type, "value" to value))
     addAndSelect(
         XmlNode("shape", attrs, listOf(
-            XmlNode("transform", children = listOf(XmlNode("location", mapOf("value" to formatFloats(floatArrayOf(scene.width / 2f, scene.height / 2f, 0f))))))),
+            XmlNode("transform", children = listOf(XmlNode("location", mapOf("value" to formatFloats(floatArrayOf(scene.width / 2f, scene.height / 2f, 0f)))))),
             XmlNode("fillColor", mapOf("value" to "#ff000000")),
             property("size", "vec2", formatFloats(floatArrayOf(scene.width / 2f, scene.height / 2f))),
             XmlNode("effect", mapOf("id" to "absent.backdrop", "hidden" to "false"), listOf(

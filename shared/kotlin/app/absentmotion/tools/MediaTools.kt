@@ -10,7 +10,6 @@ import app.absentmotion.R
 import app.absentmotion.ai.argbInto
 import app.absentmotion.export.ExportError
 import app.absentmotion.export.GifWriter
-import app.absentmotion.export.gifSampleEstimate
 import app.absentmotion.i18n.txt
 import app.absentmotion.library.openableUri
 import app.absentmotion.media.FrameReader
@@ -29,7 +28,6 @@ import java.io.File
 import kotlin.math.min
 
 private const val STILL_SIDE = 480
-private const val ESTIMATE_PICKS = 3
 
 private fun turnOf(picked: PickedMedia): Int = ((picked.rotation % 360) + 360) % 360 / 90 * 90
 
@@ -142,26 +140,8 @@ suspend fun makeGif(context: Context, picked: PickedMedia, job: GifJob, progress
     }
 }
 
-suspend fun gifSizeEstimate(context: Context, picked: PickedMedia, job: GifJob): Long? = withContext(Dispatchers.IO) {
-    try {
-        FrameReader(context.applicationContext, picked.uri.toString()).use { reader ->
-            val last = reader.timestamps.lastOrNull() ?: return@use null
-            val times = (0 until ESTIMATE_PICKS).map { min(job.range.startUs + job.range.lengthUs * (2 * it + 1) / (2 * ESTIMATE_PICKS), last) }
-            val frames = GifFrames(job, turnOf(picked))
-            val samples = ArrayList<ByteArray>()
-            reader.read(times) { _, yuv ->
-                currentCoroutineContext().ensureActive()
-                frames.fill(yuv, reader.colorStandard, reader.fullRange)
-                samples += frames.rgba.copyOf()
-            }
-            if (samples.isEmpty()) null else gifSampleEstimate(job.width, job.height, job.frames, samples).bytes
-        }
-    } catch (e: kotlinx.coroutines.CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        null
-    }
-}
+// The sampled GIF size estimate was removed with the GIF tool; callers treat null as "no estimate".
+suspend fun gifSizeEstimate(context: Context, picked: PickedMedia, job: GifJob): Long? = null
 
 suspend fun keyframeTimes(context: Context, uri: Uri): LongArray = withContext(Dispatchers.IO) {
     val extractor = MediaExtractor()

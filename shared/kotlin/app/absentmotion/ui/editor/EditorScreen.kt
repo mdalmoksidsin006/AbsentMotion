@@ -101,7 +101,6 @@ fun EditorScreen(state: EditorState, onExit: () -> Unit) {
             Presence(state.fullColor != null) { color?.let { app.absentmotion.ui.editor.panels.NativeOverlayLayer { PhoneScreen(onDismiss = { state.endGesture(); state.fullColor = null }, title = stringResource(R.string.color), onConfirm = { state.endGesture(); state.fullColor = null }) { Box(Modifier.fillMaxSize().presence(rise = 16.dp)) { FullColorPicker(state, it) } } } } }
             if (state.cameraOpen) app.absentmotion.ui.editor.panels.NativeOverlayLayer { EditorCamera(state, scope) }
             if (state.recordOpen) app.absentmotion.ui.editor.panels.NativeOverlayLayer { RecordSheet(state, { state.recordOpen = false }) }
-            if (deskLayout) SourcePickBar(state, Modifier.align(Alignment.BottomCenter).padding(16.dp).widthIn(max = 560.dp).fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)))
         }
     }
 }
@@ -253,7 +252,6 @@ private val ResizeBarHeight = 18.dp
 internal fun LowerPanels(state: EditorState, addLibrary: AddLibrary, top: Boolean = false, transitionHere: Boolean = true) {
     Swap(
         when {
-            state.sourcePick != null -> "pick"
             state.drawing is app.absentmotion.editor.PointMode -> "points" to state.easingOpen
             state.addOpen -> "add"
             MultiSelect.active -> "multi"
@@ -269,7 +267,6 @@ internal fun LowerPanels(state: EditorState, addLibrary: AddLibrary, top: Boolea
             (state.panel == EditorPanel.SpriteController && !state.easingOpen)
         val nativeScale = rail && (state.panel == EditorPanel.Effects || state.panel == EditorPanel.BorderShadow || state.panel == EditorPanel.Blending)
         when {
-            state.sourcePick != null -> SourcePickBar(state, lower)
             state.drawing is app.absentmotion.editor.PointMode -> if (state.easingOpen && !rail) {
                 app.absentmotion.ui.editor.panels.PhoneFit(lower.height(PanelHeight).tutorialTarget("panel")) {
                     app.absentmotion.ui.editor.panels.EasingPanel(state, Modifier.fillMaxSize())

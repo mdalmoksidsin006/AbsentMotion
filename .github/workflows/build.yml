@@ -39,7 +39,12 @@ jobs:
           rm -rf third_party/whisper.cpp/models third_party/whisper.cpp/examples third_party/whisper.cpp/bindings third_party/ncnn/examples third_party/ncnn/benchmark third_party/ncnn/python third_party/ncnn/images
           echo 'org.gradle.java.home=/usr/lib/jvm/java-21-openjdk-amd64' >> gradle.properties
       - name: Build Skia
-        run: tools/build_skia.sh
+        # compat/compat32 flavors pass -DAM_COMPAT=ON, so CMake links Skia from
+        # out/android-arm64-compat and out/android-arm-compat; the no-arg build
+        # only produces out/android-arm64, which neither flavor uses.
+        run: |
+          tools/build_skia.sh compat
+          tools/build_skia.sh compat32
       - name: Build the compat debug APKs
         run: ./gradlew :app:assembleCompatDebug :app:assembleCompat32Debug --no-daemon
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

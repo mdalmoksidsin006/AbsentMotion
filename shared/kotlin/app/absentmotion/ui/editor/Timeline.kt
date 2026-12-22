@@ -1292,7 +1292,6 @@ private class TimelineView(val state: EditorState, density: Density, private val
 
     private val multiBar: Float get() = when {
         deskLayout || rail -> 0f
-        state.sourcePick != null -> SourcePickBarHeight.px
         MultiSelect.active -> MultiBarHeight.px
         else -> 0f
     }

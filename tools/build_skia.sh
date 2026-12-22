@@ -60,4 +60,4 @@ mkdir -p "$OUT"
 "$GN" gen "$OUT"
 ninja -C "$OUT" skia pathops skparagraph skshaper skunicode_core skunicode_icu
 "$NDK/toolchains/llvm/prebuilt/$HOST/bin/llvm-ar" rcs "$OUT/libpathops.a" "$OUT"/obj/src/pathops/*.o
-ls -la "$OUT/libskia.a" "$OUT/libpathops.a"
+ls -la "$OUT/libskia.a" "$OUT/libpathops.a" "$OUT/libskparagraph.a"
