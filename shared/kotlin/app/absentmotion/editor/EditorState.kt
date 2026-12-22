@@ -285,23 +285,7 @@ class EditorState(
 
     var historyOpen by mutableStateOf(false)
 
-    var presetsOpen by mutableStateOf(false)
 
-
-    var toolOpen by mutableStateOf(0)
-    var userTool by mutableStateOf<String?>(null)
-    var userPanel by mutableStateOf<String?>(null)
-    var splitLayer by mutableStateOf<Long?>(null)
-    var smoothSlowmoLayer by mutableStateOf<Long?>(null)
-
-    fun openUserTool(key: String, panel: Boolean) {
-        if (panel) {
-            userPanel = key
-            addOpen = false
-        } else userTool = key
-    }
-
-    internal var enhanceCompare by mutableStateOf<app.absentmotion.ui.editor.effects.CompareImages?>(null)
     private var browserOpen by mutableStateOf(false)
     var effectBrowserOpen: Boolean
         get() = browserOpen
@@ -319,7 +303,6 @@ class EditorState(
     var addOpen by mutableStateOf(false)
 
     var cameraOpen by mutableStateOf(false)
-    var captionsOpen by mutableStateOf(false)
     internal var recordOpen by mutableStateOf(false)
     var bodyShown = false
     var sourcePick by mutableStateOf<SourcePick?>(null)
@@ -339,9 +322,6 @@ class EditorState(
     var previewPanelOpen by mutableStateOf(false)
     var transitionButtonDismissed by mutableStateOf(false)
     var pixelMode by mutableStateOf(false)
-    var gridMode by mutableStateOf(false)
-
-    val gridSpacing = 40
 
     var soloMode by mutableIntStateOf(0)
 

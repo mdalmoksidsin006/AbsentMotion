@@ -23,14 +23,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -38,7 +36,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -51,7 +48,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,16 +63,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -88,33 +81,24 @@ import app.absentmotion.i18n.text
 import app.absentmotion.i18n.UiText
 import app.absentmotion.library.AppSettings
 import app.absentmotion.library.ImportReport
-import app.absentmotion.library.PresetStore
 import app.absentmotion.library.ProjectInfo
 import app.absentmotion.library.ProjectStore
-import app.absentmotion.library.SavedPreset
-import app.absentmotion.library.SavedTemplate
-import app.absentmotion.library.TemplateStore
 import app.absentmotion.model.Scene
 import app.absentmotion.platform.BitmapFactory
 import app.absentmotion.platform.Hint
-import app.absentmotion.platform.ActivityResultContracts
 import app.absentmotion.platform.LocalContext
-import app.absentmotion.platform.rememberLauncherForActivityResult
 import app.absentmotion.platform.asImageBitmap
 import app.absentmotion.ui.editor.ChromeIcons
 import app.absentmotion.ui.editor.NoMatches
 import app.absentmotion.ui.editor.SearchField
 import app.absentmotion.ui.editor.SizedBox
-import app.absentmotion.ui.editor.TextIcons
 import app.absentmotion.ui.editor.debounced
 import app.absentmotion.ui.editor.matchesSearch
 import app.absentmotion.ui.theme.Am
 import app.absentmotion.ui.theme.enterOnce
-import app.absentmotion.ui.theme.withUiFont
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
 private val ContentMax = 1920.dp
 private val CardMin = 240.dp
@@ -124,7 +108,6 @@ private val GridPad = 24.dp
 
 internal fun deskKey(letter: String): String = app.absentmotion.desk.ShortcutPlatform.commandKey + letter
 
-internal enum class DeskSection { Projects, Assets, Presets, Community, Templates, Tools }
 
 @Composable
 internal fun DeskHome(
@@ -150,46 +133,29 @@ internal fun DeskHome(
     var projects by remember { mutableStateOf<List<ProjectInfo>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }
     var version by remember { mutableIntStateOf(0) }
-    var section by remember { mutableStateOf(DeskSection.Projects) }
-    var customizingTools by remember { mutableStateOf(false) }
-    LaunchedEffect(section) { if (section != DeskSection.Tools) customizingTools = false }
     var search by remember { mutableStateOf("") }
     val query = debounced(search)
     var creating by remember { mutableStateOf(false) }
     var opening by remember { mutableIntStateOf(0) }
-    var initialElement by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<String?>(null) }
     var deleting by remember { mutableStateOf<ProjectInfo?>(null) }
     var duplicating by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val newProject = { initialElement = section == DeskSection.Assets; opening++; creating = true }
+    val newProject = { opening++; creating = true }
     val firstTick = remember { newTick }
     LaunchedEffect(newTick) { if (newTick != firstTick) newProject() }
     LaunchedEffect(version, changes) { projects = withContext(Dispatchers.IO) { store.list(includeDamaged = true) }; loaded = true }
     val toReport = imported.filter { it.sections.isNotEmpty() || it.community != null }
     LaunchedEffect(imported) {
         if (imported.isEmpty()) return@LaunchedEffect
-        section = when { imported.all { it.template } -> DeskSection.Templates; imported.all { it.element } -> DeskSection.Assets; else -> DeskSection.Projects }
         version++
         if (toReport.isEmpty()) onImportShown()
     }
-    val shown = remember(projects, section, query) { projects.filter { it.isElement == (section == DeskSection.Assets) && matchesSearch(query, it.title) } }
+    val shown = remember(projects, query) { projects.filter { !it.isElement && matchesSearch(query, it.title) } }
     val pills = remember { HomeImportPills() }
-    var pickerAssets by rememberSaveable { mutableStateOf<Boolean?>(null) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        val assets = pickerAssets
-        if (uris.isNotEmpty()) {
-            if (assets == null) onImportFiles(uris)
-            else scope.launch { pills.receive(uris, assets, onHomeImport) }
-        }
-    }
-    val import = { pickerAssets = null; picker.launch(HomeProjectFileTypes) }
-    val assets = section == DeskSection.Assets
-    val importToSection = { pickerAssets = assets; picker.launch(HomeProjectFileTypes) }
-    val library = section == DeskSection.Projects || assets
-    val drop = homeFileDropArea(library && dropEnabled && !creating && deleting == null && toReport.isEmpty()) {
-        pills.receive(it, assets, onHomeImport)
+    val drop = homeFileDropArea(dropEnabled && !creating && deleting == null && toReport.isEmpty()) {
+        pills.receive(it, false, onHomeImport)
     }
     val duplicate: (String) -> Unit = { id ->
         if (!duplicating) {
@@ -208,37 +174,25 @@ internal fun DeskHome(
     Box(Modifier.fillMaxSize().background(Am.HomeBg).toolBackdrop()) {
         if (app.absentmotion.platform.PlatformFeatures.desktop) HomePicture(settings)
         Column(Modifier.fillMaxSize()) {
-            DeskHeader(section, { section = it; if (it == DeskSection.Templates) selected = null; if (it != DeskSection.Tools) customizingTools = false }, search, { search = it }, templates = section == DeskSection.Templates, newProject, import, onSettings, settings, onImportLink)
+            DeskHeader(search, { search = it }, newProject, onSettings, settings)
             Box(Modifier.weight(1f).fillMaxWidth().then(drop), Alignment.TopCenter) {
                 Box(Modifier.widthIn(max = ContentMax).fillMaxSize()) {
-                    when (section) {
-                        DeskSection.Templates -> DeskTemplates(version + changes, query, onTemplate, onTemplateProject, engine)
-                        DeskSection.Presets -> TemplatesTab(version + changes, onTemplate, onTemplateProject, Modifier.fillMaxSize(), query, engine, presetsOnly = true)
-                        DeskSection.Tools -> ToolsTab(Modifier, store, settings, customizingTools, { customizingTools = it }, onImportLink = onImportLink) { id -> version++; onOpen(id) }
-                        DeskSection.Community -> CommunityTab(Modifier.fillMaxSize(), engine, settings::importTheme) { onImportFiles(listOf(Uri.fromFile(it))) }
-                        else -> Column(Modifier.fillMaxSize()) {
-                            if (app.absentmotion.platform.PlatformFeatures.desktop || settings.xmlUpload) HomeImportRow(
-                                assets, importToSection, Modifier.padding(start = GridPad, end = GridPad, top = 8.dp).then(WideCard), onImportLink,
-                            )
-                            ProjectsPane(
-                                Modifier.weight(1f), shown, loaded, assets, query, settings, version, selected, { selected = it },
-                                onOpen = { info -> if (info.damaged) onHistory(info) else onOpen(info.id) },
-                                onExport = onExport, onDuplicate = duplicate, onHistory = onHistory, onDelete = { deleting = it },
-                                onNew = newProject, onImport = importToSection, onCollect = onCollect,
-                            )
-                        }
-                    }
+                    ProjectsPane(
+                        Modifier.fillMaxSize(), shown, loaded, query, settings, version, selected, { selected = it },
+                        onOpen = { info -> if (info.damaged) onHistory(info) else onOpen(info.id) },
+                        onExport = onExport, onDuplicate = duplicate, onHistory = onHistory, onDelete = { deleting = it },
+                        onCollect = onCollect,
+                    )
                 }
             }
         }
         HomeImportPillHost(pills, Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp))
-        if (creating) DeskNewProject(store, settings, projects.map { it.title }, initialElement, opening, onClose = { creating = false }, onOpen = { id -> version++; onOpen(id) })
+        if (creating) DeskNewProject(store, settings, projects.map { it.title }, false, opening, onClose = { creating = false }, onOpen = { id -> version++; onOpen(id) })
         if (toReport.isNotEmpty()) DeskImportReport(toReport, onImportShown, onOpen = { onImportShown(); toReport.first().let { if (it.template) onTemplate(it.id) else onOpen(it.id) } })
         deleting?.let { target ->
-            val users by produceState(emptyList<String>(), target.id) { if (target.isElement) value = withContext(Dispatchers.IO) { store.linkedBy(target.id) } }
             DeskConfirm(
-                stringResource(if (target.isElement) R.string.home_delete_asset_title else R.string.home_delete_project_title), target.title.ifBlank { null },
-                users.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.home_delete_asset_used, it.take(6).joinToString(", ") + if (it.size > 6) ", …" else "") },
+                stringResource(R.string.home_delete_project_title), target.title.ifBlank { null },
+                null,
                 stringResource(R.string.delete), danger = true, onCancel = { deleting = null },
             ) {
                 deleting = null
@@ -251,25 +205,17 @@ internal fun DeskHome(
 
 @Composable
 private fun DeskHeader(
-    section: DeskSection, onSection: (DeskSection) -> Unit, search: String, onSearch: (String) -> Unit, templates: Boolean,
-    onNew: () -> Unit, onImport: () -> Unit, onSettings: () -> Unit, settings: AppSettings, onImportLink: () -> Unit,
+    search: String, onSearch: (String) -> Unit, onNew: () -> Unit, onSettings: () -> Unit, settings: AppSettings,
 ) = SizedBox(Modifier.fillMaxWidth()) { maxWidth, _ ->
     val context = LocalContext.current
     val notes = remember { WhatsNewNotes.currentName(context) != null }
     var changelog by remember { mutableStateOf(false) }
     val compact = maxWidth < 1240.dp
-    val iconNew = maxWidth < 1100.dp
     val tight = maxWidth < 1000.dp
-    val fixed = (if (tight) 680.dp else 662.dp + (if (compact) 72.dp else 216.dp) + (if (iconNew) 36.dp else 150.dp) + 32.dp) + (if (notes) 44.dp else 0.dp) + 30.dp
-    val searchWidth = (maxWidth - fixed).coerceIn(if (tight) 110.dp else 140.dp, 300.dp)
+    val searchWidth = (maxWidth - 320.dp).coerceIn(140.dp, 300.dp)
     Box(Modifier.fillMaxWidth(), Alignment.TopCenter) {
         Row(Modifier.widthIn(max = ContentMax).fillMaxWidth().height(68.dp).padding(horizontal = if (tight) 16.dp else GridPad), Arrangement.spacedBy(if (tight) 6.dp else 8.dp), Alignment.CenterVertically) {
-            DeskTab(stringResource(R.string.home_tab_projects), section == DeskSection.Projects, tight) { onSection(DeskSection.Projects) }
-            DeskTab(stringResource(R.string.home_tab_assets), section == DeskSection.Assets, tight) { onSection(DeskSection.Assets) }
-            DeskTab(stringResource(R.string.presets), section == DeskSection.Presets, tight) { onSection(DeskSection.Presets) }
-            DeskTab(stringResource(R.string.home_tab_community), section == DeskSection.Community, tight) { onSection(DeskSection.Community) }
-            DeskTab(stringResource(R.string.home_tab_templates), section == DeskSection.Templates, tight) { onSection(DeskSection.Templates) }
-            DeskTab(stringResource(R.string.home_tab_tools), section == DeskSection.Tools, tight) { onSection(DeskSection.Tools) }
+            Text("HighXSin", color = Am.Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Spacer(Modifier.weight(1f))
             if (notes) Hint(stringResource(R.string.update_changelog)) {
                 Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).deskPress(10.dp).clickable(role = Role.Button) { changelog = true }, Alignment.Center) {
@@ -278,17 +224,14 @@ private fun DeskHeader(
             }
             SearchField(
                 search, onSearch, Modifier.width(searchWidth).height(36.dp),
-                hint = stringResource(if (searchWidth < 210.dp) R.string.home_search else if (templates) R.string.home_search_templates_hint else R.string.home_search_hint),
+                hint = stringResource(if (searchWidth < 210.dp) R.string.home_search else R.string.home_search_hint),
                 background = Am.Card, content = Am.Navy, faint = Am.HomeDim,
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (compact) DeskIconButton(HomeIcons.Upload, stringResource(R.string.desk_import), onImport)
-                else DeskButton(stringResource(R.string.desk_import), onImport, icon = HomeIcons.Upload)
-                ImportMore(onImport, onImportLink)
-            }
             Hint("${stringResource(R.string.home_new_project)} (${deskKey("N")})") {
-                if (iconNew) DeskIconButton(HomeIcons.Plus, stringResource(R.string.home_new_project), onNew, tooltip = null, tint = Am.OnAccent, modifier = Modifier.background(Am.Accent, RoundedCornerShape(10.dp)))
-                else DeskButton(stringResource(R.string.home_new_project), onNew, primary = true, icon = HomeIcons.Plus)
+                Box(
+                    Modifier.size(44.dp).clip(CircleShape).background(Am.Accent, CircleShape).clickable(role = Role.Button, onClick = onNew),
+                    Alignment.Center,
+                ) { Icon(HomeIcons.Plus, stringResource(R.string.home_new_project), Modifier.size(24.dp), tint = Am.OnAccent) }
             }
             Hint("${stringResource(R.string.settings)} (${deskKey(",")})") {
                 if (compact) DeskIconButton(ChromeIcons.Gear, stringResource(R.string.settings), onSettings, tooltip = null)
@@ -300,35 +243,11 @@ private fun DeskHeader(
 }
 
 @Composable
-private fun ImportMore(onImport: () -> Unit, onImportLink: () -> Unit) {
-    val context = LocalContext.current
-    var open by remember { mutableStateOf(false) }
-    Box {
-        DeskIconButton(HomeIcons.ChevronDown, stringResource(R.string.desk_import), { open = true }, size = 28.dp)
-        if (open) DeskPopupMenu(BelowAnchor(true), { open = false }, width = 250.dp) {
-            DeskMenuItem(stringResource(R.string.import_a_project_file), { open = false; onImport() }, HomeIcons.Upload)
-            DeskMenuItem(stringResource(R.string.project_link_import), { open = false; onImportLink() }, HomeIcons.Link)
-            DeskMenuItem(stringResource(R.string.send_receive_from_phone), { open = false; DeviceSend.showCode(context, null) }, HomeIcons.Devices)
-        }
-    }
-}
-
-@Composable
-private fun DeskTab(label: String, selected: Boolean, tight: Boolean = false, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
-    val fill = if (selected) Am.Navy else Color.Transparent
-    Box(
-        Modifier.height(36.dp).clip(shape).background(fill).then(if (selected) Modifier else Modifier.deskPress(18.dp)).clickable(onClick = onClick).padding(horizontal = if (tight) 8.dp else 16.dp),
-        Alignment.Center,
-    ) { Text(label, color = if (selected) Am.OnNavy else Am.HomeMid, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1) }
-}
-
-@Composable
 private fun ProjectsPane(
-    modifier: Modifier, shown: List<ProjectInfo>, loaded: Boolean, assets: Boolean, query: String, settings: AppSettings, version: Int,
+    modifier: Modifier, shown: List<ProjectInfo>, loaded: Boolean, query: String, settings: AppSettings, version: Int,
     selected: String?, onSelect: (String?) -> Unit,
     onOpen: (ProjectInfo) -> Unit, onExport: (String) -> Unit, onDuplicate: (String) -> Unit, onHistory: (ProjectInfo) -> Unit, onDelete: (ProjectInfo) -> Unit,
-    onNew: () -> Unit, onImport: () -> Unit, onCollect: ((String) -> Unit)?,
+    onCollect: ((String) -> Unit)?,
 ) {
     val context = LocalContext.current
     val byName = settings.sortBy == "name"
@@ -400,7 +319,7 @@ private fun ProjectsPane(
             SideEffect { columns = across }
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = GridPad), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(if (assets) R.string.home_tab_assets else R.string.home_your_projects), color = Am.Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(stringResource(R.string.home_your_projects), color = Am.Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     Text("${shown.size}", Modifier.padding(start = 10.dp), color = Am.HomeDim, fontSize = 14.sp)
                     Spacer(Modifier.weight(1f))
                     DeskDropdown(
@@ -446,8 +365,8 @@ private fun ProjectsPane(
                 }
             }
         }
-        if (loaded && shown.isEmpty() && query.isNotBlank()) NoMatches(query, if (assets) R.string.search_no_assets else R.string.search_no_projects, Modifier.fillMaxWidth().padding(top = 160.dp), Am.Navy, 17.sp)
-        else if (loaded && shown.isEmpty()) DeskEmpty(assets, onNew, onImport)
+        if (loaded && shown.isEmpty() && query.isNotBlank()) NoMatches(query, R.string.search_no_projects, Modifier.fillMaxWidth().padding(top = 160.dp), Am.Navy, 17.sp)
+        else if (loaded && shown.isEmpty()) DeskEmpty()
     }
 }
 
@@ -517,25 +436,18 @@ internal fun DeskCard(
 }
 
 @Composable
-private fun DeskEmpty(assets: Boolean, onNew: () -> Unit, onImport: () -> Unit) {
+private fun DeskEmpty() {
     Column(
-        Modifier.fillMaxSize().padding(top = if (assets) 96.dp else 0.dp, start = 32.dp, end = 32.dp),
-        if (assets) Arrangement.Top else Arrangement.Center, Alignment.CenterHorizontally,
+        Modifier.fillMaxSize().padding(start = 32.dp, end = 32.dp),
+        Arrangement.Center, Alignment.CenterHorizontally,
     ) {
-        if (assets) Box(Modifier.size(88.dp).background(Am.HomePanel, CircleShape), Alignment.Center) {
-            Icon(HomeIcons.Duplicate, null, Modifier.size(40.dp), tint = Am.HomeMid)
-        } else EmptyProjectsArt()
+        EmptyProjectsArt()
         Spacer(Modifier.height(20.dp))
-        Text(stringResource(if (assets) R.string.home_empty_assets else R.string.home_empty_projects), color = Am.Navy, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(stringResource(R.string.home_empty_projects), color = Am.Navy, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         Text(
-            if (assets) stringResource(R.string.home_asset_prompt_first) + " " + stringResource(R.string.home_asset_prompt_bold) else stringResource(R.string.home_empty_projects_body),
+            stringResource(R.string.home_empty_projects_body),
             Modifier.padding(top = 8.dp), color = Am.HomeMid, fontSize = 15.sp, textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(24.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            DeskButton(stringResource(if (assets) R.string.home_new_project else R.string.home_create_project), onNew, primary = true, icon = HomeIcons.Plus, height = 40.dp)
-            DeskButton(stringResource(R.string.desk_import), onImport, icon = HomeIcons.Upload, height = 40.dp)
-        }
         Text(stringResource(R.string.desk_drop_hint), Modifier.padding(top = 16.dp), color = Am.HomeDim, fontSize = 13.sp)
     }
 }
@@ -577,112 +489,6 @@ private fun DeskImportReport(reports: List<ImportReport>, onDismiss: () -> Unit,
     }
 }
 
-@Composable
-private fun DeskTemplates(version: Int, query: String, onTemplate: (String) -> Unit, onProject: (Scene) -> Unit, engine: (() -> app.absentmotion.engine.EngineThread)?) {
-    val context = LocalContext.current
-    val templates = remember { TemplateStore(context) }
-    val presets = remember { PresetStore(context) }
-    val scope = rememberCoroutineScope()
-    var sub by remember { mutableIntStateOf(0) }
-    var rev by remember { mutableIntStateOf(0) }
-    var renaming by remember { mutableStateOf<Pair<String, String>?>(null) }
-    var confirm by remember { mutableStateOf<Pair<Int, () -> Unit>?>(null) }
-    var selected by remember { mutableStateOf<String?>(null) }
-    val savedTemplates by produceState(emptyList<SavedTemplate>(), version, rev) { value = withContext(Dispatchers.IO) { templates.list() } }
-    val savedPresets by produceState(emptyList<SavedPreset>(), version, rev, app.absentmotion.ui.export.PresetSharing.revision) { value = withContext(Dispatchers.IO) { presets.list() } }
-    val shownTemplates = remember(savedTemplates, query) { savedTemplates.filter { matchesSearch(query, it.title) } }
-    val shownPresets = remember(savedPresets, query) { savedPresets.filter { matchesSearch(query, it.title) } }
-    val seen = remember { HashSet<Any>() }
-
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = GridPad), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            DeskTab(stringResource(R.string.template_my_templates), sub == 0) { sub = 0; selected = null }
-            DeskTab(stringResource(R.string.template_my_presets), sub == 1) { sub = 1; selected = null }
-            Spacer(Modifier.weight(1f))
-            if (sub == 1 && savedPresets.isNotEmpty()) DeskButton(stringResource(R.string.delete_all), {
-                confirm = R.string.template_delete_all_presets to { scope.launch { withContext(Dispatchers.IO) { presets.deleteAll() }; rev++ } }
-            })
-        }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            val list = if (sub == 0) shownTemplates.size else shownPresets.size
-            val total = if (sub == 0) savedTemplates.size else savedPresets.size
-            if (total == 0) Column(Modifier.fillMaxSize().padding(top = 72.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(88.dp).background(Am.HomePanel, CircleShape), Alignment.Center) { Icon(HomeIcons.TemplatesTab, null, Modifier.size(40.dp), tint = Am.HomeMid) }
-                Spacer(Modifier.height(20.dp))
-                Text(stringResource(if (sub == 0) R.string.template_none else R.string.template_no_presets), color = Am.Navy, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            } else if (list == 0) NoMatches(query, if (sub == 0) R.string.search_no_templates else R.string.search_no_presets, Modifier.fillMaxWidth().padding(top = 160.dp), Am.Navy, 17.sp)
-            else BoxWithConstraints(Modifier.fillMaxSize()) {
-                val columns = (((maxWidth - GridPad * 2 + TileGap) / (CardMin + TileGap)).toInt()).coerceAtLeast(1)
-                LazyVerticalGrid(
-                    GridCells.Fixed(columns), Modifier.fillMaxSize(), rememberLazyGridState(),
-                    contentPadding = PaddingValues(start = GridPad, end = GridPad, top = 8.dp, bottom = 32.dp),
-                    horizontalArrangement = Arrangement.spacedBy(TileGap), verticalArrangement = Arrangement.spacedBy(TileGap),
-                ) {
-                    if (sub == 0) itemsIndexed(shownTemplates, key = { _, t -> t.id }) { i, t ->
-                        val scene = t.scene
-                        val ratio = aspectName(scene.width, scene.height)
-                        val facts = listOfNotNull(ratio ?: "${scene.width}x${scene.height}", ratio?.let { "${minOf(scene.width, scene.height)}p" }, "${scene.fps}fps").joinToString("  ·  ")
-                        DeskCard(
-                            t.title, facts, rememberFileBitmap(t.thumbnail, t.modified), duration(scene.totalTime), null,
-                            selected == t.id, { selected = t.id }, { onTemplate(t.id) }, Modifier.enterOnce(seen, t.id, i),
-                        ) { close ->
-                            DeskMenuItem(stringResource(R.string.template_open_as_project), { close(); onProject(t.scene) }, HomeIcons.Select)
-                            DeskMenuItem(stringResource(R.string.rename), { close(); renaming = t.id to t.title }, HomeIcons.Pencil)
-                            DeskMenuDivider()
-                            DeskMenuItem(stringResource(R.string.delete), {
-                                close(); confirm = R.string.template_delete_template to { scope.launch { withContext(Dispatchers.IO) { templates.delete(t.id) }; rev++ } }
-                            }, HomeIcons.Delete, danger = true)
-                        }
-                    } else itemsIndexed(shownPresets, key = { _, p -> p.id }) { i, p ->
-                        DeskCard(p.title, null, rememberPresetPicture(p, engine), null, null, selected == p.id, { selected = p.id }, {}, Modifier.enterOnce(seen, p.id, i)) { close ->
-                            DeskMenuItem(stringResource(R.string.rename), { close(); renaming = p.id to p.title }, HomeIcons.Pencil)
-                            DeskMenuDivider()
-                            DeskMenuItem(stringResource(R.string.delete), {
-                                close(); confirm = R.string.template_delete_preset to { scope.launch { withContext(Dispatchers.IO) { presets.delete(p.id) }; rev++ } }
-                            }, HomeIcons.Delete, danger = true)
-                            DeskMenuDivider()
-                            DeskMenuItem(stringResource(R.string.preset_share), { close(); app.absentmotion.ui.export.PresetSharing.preset = p }, HomeIcons.Export)
-                        }
-                    }
-                }
-            }
-        }
-    }
-    renaming?.let { (id, title) ->
-        DeskRename(title, onDone = { name ->
-            val template = sub == 0
-            scope.launch {
-                val renamed = withContext(Dispatchers.IO) { runCatching { if (template) templates.rename(id, name) else presets.rename(id, name) }.isSuccess }
-                if (!renamed) app.absentmotion.platform.Toast.makeText(context, context.getString(R.string.template_rename_failed), app.absentmotion.platform.Toast.LENGTH_SHORT).show()
-                rev++
-            }
-            renaming = null
-        }, onDismiss = { renaming = null })
-    }
-    confirm?.let { (title, action) ->
-        DeskConfirm(stringResource(title), null, null, stringResource(R.string.delete), danger = true, onCancel = { confirm = null }) { confirm = null; action() }
-    }
-}
-
-@Composable
-private fun DeskRename(title: String, onDone: (String) -> Unit, onDismiss: () -> Unit) {
-    var text by remember { mutableStateOf(title) }
-    val done = { onDone(text.ifBlank { title }) }
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    DeskModal(onDismiss, 440.dp, onEnter = done) {
-        Text(stringResource(R.string.rename), Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp), color = Am.Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        BasicTextField(
-            text, { text = it }, Modifier.padding(horizontal = 24.dp, vertical = 16.dp).fillMaxWidth().focusRequester(focus).clip(RoundedCornerShape(10.dp)).background(Am.HomeBg)
-                .border(1.dp, Am.HomeLine, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
-            textStyle = TextStyle(color = Am.Navy, fontSize = 14.sp).withUiFont(), singleLine = true, cursorBrush = SolidColor(Am.Navy),
-        )
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp), Arrangement.spacedBy(10.dp, Alignment.End)) {
-            DeskButton(stringResource(R.string.cancel), onDismiss, minWidth = 92.dp)
-            DeskButton(stringResource(R.string.done), done, primary = true, minWidth = 92.dp)
-        }
-    }
-}
 
 private var homePictureCache: Pair<java.io.File, ImageBitmap>? = null
 

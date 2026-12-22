@@ -117,7 +117,7 @@ internal class LiveHandoff {
 
 internal fun cacheMatches(state: EditorState, resources: Long): Boolean =
     PreviewCache.phase == PreviewCache.Phase.Ready && !PreviewCache.paused && PreviewCache.key == PreviewCache.keyOf(state, resources) && state.soloMode == 0 && !state.pixelMode &&
-        !state.gridMode && state.canvasZoom == 1f && state.canvasPan == Offset.Zero && (state.selectedId == null || state.playing) && state.drawing == null && state.panel != EditorPanel.EditText &&
+        state.canvasZoom == 1f && state.canvasPan == Offset.Zero && (state.selectedId == null || state.playing) && state.drawing == null && state.panel != EditorPanel.EditText &&
         (state.cameraMode || state.scene.layers.none { it.kind == "camera" })
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -285,7 +285,7 @@ private fun AutomaticPreview(state: EditorState) {
             try {
                 snapshotFlow {
                     PreparationRequest(PreviewCache.keyOf(state), state.frame,
-                        !state.playing && !state.exportOpen && state.soloMode == 0 && !state.pixelMode && !state.gridMode && state.canvasZoom == 1f && state.canvasPan == Offset.Zero &&
+                        !state.playing && !state.exportOpen && state.soloMode == 0 && !state.pixelMode && state.canvasZoom == 1f && state.canvasPan == Offset.Zero &&
                             state.drawing == null && state.panel != EditorPanel.EditText &&
                             (state.cameraMode || state.scene.layers.none { it.kind == "camera" }), PreviewCache.fit, PreviewCache.checkerCell)
                 }.collectLatest { request ->
@@ -298,7 +298,7 @@ private fun AutomaticPreview(state: EditorState) {
                         !state.playing && !state.exportOpen && state.scene == request.key.scene && state.frame == request.frame &&
                         state.settings.fullMotionBlur == request.key.accurateBlur && state.settings.emojiCacheKey == request.key.emoji &&
                         state.settings.previewQuality.divisor == request.key.divisor &&
-                        state.soloMode == 0 && !state.pixelMode && !state.gridMode && state.canvasZoom == 1f && state.canvasPan == Offset.Zero && state.drawing == null && state.panel != EditorPanel.EditText
+                        state.soloMode == 0 && !state.pixelMode && state.canvasZoom == 1f && state.canvasPan == Offset.Zero && state.drawing == null && state.panel != EditorPanel.EditText
                     if (current()) PreviewCache.prepare(state, context, ::current)
                 }
             } finally { thermal.stop() }

@@ -188,25 +188,6 @@ private fun app.absentmotion.model.Scene.withToolKeys(change: app.absentmotion.t
     return update(change.layerId) { it.withElement(ref, (it.element(ref) ?: app.absentmotion.model.XmlNode(change.property)).withKeyframes(keys)) }
 }
 
-internal suspend fun EditorState.addToolResult(context: Context, uri: Uri) {
-    if (uri.scheme != "file") return addPicked(context, uri)
-    val ext = uri.lastPathSegment.orEmpty().substringAfterLast('.', "").lowercase()
-    val audio = ext in setOf("m4a", "mp3", "wav", "aac", "ogg", "opus", "flac")
-    val image = ext in setOf("jpg", "jpeg", "png", "webp")
-    if (ext == "gif" && looksLikeGif(context, uri) && addGif(context, uri)) return
-    val media = when {
-        audio -> audioDeclaration(context, uri)?.takeIf { it.duration > 0 }
-        image || ext == "gif" -> app.absentmotion.media.imageDeclaration(context, uri)
-        else -> app.absentmotion.media.videoDeclaration(context, uri)
-    } ?: return unsupportedPick(context, uri)
-    val kept = keepCopy(context, media, always = true).takeIf { store.inMediaFolder(it.uri) } ?: return
-    when {
-        audio -> addAudio(kept)
-        image || ext == "gif" -> addImage(kept)
-        else -> { addVideo(kept); troubledPick(context, uri) }
-    }
-}
-
 internal suspend fun EditorState.addPicked(context: Context, uri: Uri, video: Boolean? = null, svg: Boolean = false, alwaysCopy: Boolean = false, mime: String? = null) {
     try {
         val type = mime ?: runCatching { context.contentResolver.getType(uri) }.getOrNull().orEmpty()

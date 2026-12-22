@@ -9,7 +9,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -76,6 +78,7 @@ private val Underline get() = Am.Deepest
 
 enum class BarPlace { Whole, Project, Layer }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun EditorTopBar(state: EditorState, onExit: () -> Unit, modifier: Modifier = Modifier, place: BarPlace = BarPlace.Whole) {
     if (place != BarPlace.Project) {
@@ -180,7 +183,17 @@ fun EditorTopBar(state: EditorState, onExit: () -> Unit, modifier: Modifier = Mo
             }
         }
         if (layer == null) {
-            ToolBadges()
+            // Null connection on/off, beside the settings gear (change list 43).
+            val connectLabel = stringResource(R.string.structure_link_parent)
+            Box(
+                cell.enterFade()
+                    .background(if (NullConnect.modeOn) Am.Accent.copy(alpha = 0.25f) else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(8.dp))
+                    .clickable { act { NullConnect.toggleMode() } },
+                contentAlignment = Alignment.Center,
+            ) {
+                NullConnectIcon(NullConnect.modeOn)
+                HoldName(connectLabel)
+            }
             TopButton(ChromeIcons.Gear, stringResource(R.string.topbar_project_settings), color, cell.enterFade().tutorialTarget("gear")) { act { settingsOpen = true } }
             val exportLabel = stringResource(if (state.inGroup) R.string.export_group else R.string.topbar_export_share)
             val export = {
@@ -207,9 +220,20 @@ fun EditorTopBar(state: EditorState, onExit: () -> Unit, modifier: Modifier = Mo
             }
         } else if (!inPanel) {
             Spacer(Modifier.width(5.dp))
+            // Parent/child option left of Delete: click shows/hides the
+            // connection handles + curved lines (the connection itself stays),
+            // long-press opens the old parent picker menu.
             val parentLabel = stringResource(R.string.structure_link_parent)
-            Box(cell.enterFade(), contentAlignment = Alignment.Center) {
-                if (NativeGlass.button?.invoke("Parent", parentLabel, false, color, Modifier.fillMaxSize()) { act { parentMenuOpen = true } } != true) Box(Modifier.fillMaxSize().buttonLabel(parentLabel).clickable { act { parentMenuOpen = true } }, contentAlignment = Alignment.Center) { LayerParentIcon() }
+            Box(
+                cell.enterFade()
+                    .background(if (NullConnect.showLines) Am.Accent.copy(alpha = 0.25f) else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(8.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (NativeGlass.button?.invoke("Parent", parentLabel, false, color, Modifier.fillMaxSize()) { act { NullConnect.toggleLines() } } != true) Box(
+                    Modifier.fillMaxSize().buttonLabel(parentLabel)
+                        .combinedClickable(onLongClick = { act { parentMenuOpen = true } }) { act { NullConnect.toggleLines() } },
+                    contentAlignment = Alignment.Center,
+                ) { LayerParentIcon(back = color, dot = if (NullConnect.showLines) Am.Accent else Am.OnDarkDim) }
                 HoldName(stringResource(R.string.structure_link_parent))
                 Presence(parentMenuOpen) { ParentMenu(state) { parentMenuOpen = false } }
             }

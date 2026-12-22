@@ -27,6 +27,24 @@ class WaveformTest {
         assertTrue(peaks.peak(300.0, 305.0) > 0.4f)
     }
 
+    @Test fun beatPeakRisesOnlyAtTheBeatAndHigherForAHardBeat() {
+        // 10ms bins: quiet, then a hard hit at 300ms, steady loud after it,
+        // then a softer hit at 800ms after a quiet gap.
+        val data = ByteArray(120) { 20 }
+        for (i in 30 until 60) data[i] = 240.toByte()
+        for (i in 60 until 80) data[i] = 20
+        for (i in 80 until 110) data[i] = 110
+        val peaks = AudioPeaks(data)
+        val hard = peaks.beatPeak(300.0, 320.0)
+        val steady = peaks.beatPeak(450.0, 470.0)
+        val soft = peaks.beatPeak(800.0, 820.0)
+        val quiet = peaks.beatPeak(100.0, 120.0)
+        assertTrue("hard beat should peak high: $hard", hard > 0.8f)
+        assertTrue("steady loud part should stay low: $steady", steady < 0.2f)
+        assertTrue("soft beat should peak below the hard beat: $soft", soft in 0.2f..0.8f)
+        assertTrue("quiet part should stay near flat: $quiet", quiet < 0.05f)
+    }
+
     @Test fun corruptWaveformCacheWithHugeOrNegativeCountIsRejectedWithoutAllocating() {
         val dir = tmp.newFolder()
         val valid = File(dir, "good.bin")

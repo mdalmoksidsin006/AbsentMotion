@@ -135,23 +135,21 @@ internal fun Yuv.argbInto(out: IntArray, outWidth: Int, outHeight: Int, standard
 private fun channel(v: Float): Int = v.roundToInt().coerceIn(0, 255)
 
 internal val MatteFollowedEffects = setOf(
-    "absent.autoshake", "absent.bend", "absent.box", "absent.brokenglass", "absent.bulge", "absent.pagecurl", "absent.scatterrepeat",
-    "absent.circularripple", "absent.cross", "absent.cube", "absent.curl",
-    "absent.cylinder", "absent.puppet", "absent.displacementmap", "absent.echo", "absent.timeslice", "absent.ellipsoid", "absent.facetrack",
-    "absent.flip", "absent.fractalwarp", "absent.glass", "absent.glitch",
-    "absent.gridrepeat", "absent.heart", "absent.hexagontilerotate", "absent.hexagontileshift",
-    "absent.hexagontiling", "absent.hexprism", "absent.hollowbox", "absent.innerbulge",
-    "absent.kaleidoscope", "absent.linearrepeat", "absent.liquidglass", "absent.magnifybackground", "absent.mirror",
-    "absent.movealongpath", "absent.noisedisplace", "absent.objecttrack", "absent.octahedron", "absent.offset",
-    "absent.ominoglass", "absent.oscillate", "absent.parenthelper", "absent.polar", "absent.polardisplacement",
-    "absent.pulsesize", "absent.pyramid", "absent.radialrepeat",
-    "absent.randomdisplace", "absent.randomjitter", "absent.rasterextrude", "absent.rastertransform", "absent.reorient360", "absent.ring",
-    "absent.repeat", "absent.repeatalongpath", "absent.ripple", "absent.scaleassist", "absent.scatter3d", "absent.stabilizer", "absent.scatterfield", "absent.fracture3d", "absent.videofeedback", "absent.spritecorruption", "absent.codedisintegration", "absent.pixelsort", "absent.bitwisecorruption",
-    "absent.shutterblur", "absent.spherize", "absent.spin", "absent.squeeze",
-    "absent.starpolyhedron", "absent.starprism", "absent.stretch", "absent.stretchaxis",
-    "absent.swing", "absent.tile", "absent.tilerotate", "absent.tiles",
-    "absent.tileshift", "absent.torus", "absent.tunnel", "absent.turbulentdisplace",
-    "absent.twirl", "absent.viewer360", "absent.wavewarp",
+    "absent.autoshake", "absent.bend", "absent.brokenglass", "absent.pagecurl",
+    "absent.circularripple", "absent.curl",
+    "absent.puppet", "absent.echo", "absent.facetrack",
+    "absent.glass", "absent.glitch",
+    "absent.liquidglass", "absent.magnifybackground", "absent.mirror",
+    "absent.movealongpath", "absent.objecttrack", "absent.offset",
+    "absent.ominoglass", "absent.oscillate", "absent.parenthelper",
+    "absent.pulsesize", "absent.radialrepeat",
+    "absent.randomdisplace", "absent.randomjitter", "absent.rasterextrude", "absent.rastertransform",
+    "absent.repeatalongpath", "absent.ripple", "absent.scaleassist", "absent.stabilizer", "absent.scatterfield", "absent.fracture3d",
+    "absent.shutterblur", "absent.spin", "absent.squeeze",
+    "absent.stretch", "absent.stretchaxis",
+    "absent.swing", "absent.tile", "absent.tiles",
+    "absent.turbulentdisplace",
+    "absent.twirl",
 )
 
 private val MatteTimeAttributes = listOf("startTime", "endTime", "inTime", "outTime", "speed", "loop", "loopIn", "parent")

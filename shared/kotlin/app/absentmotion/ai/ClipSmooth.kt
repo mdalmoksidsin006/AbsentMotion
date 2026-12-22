@@ -47,6 +47,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import java.nio.ByteBuffer
@@ -265,9 +266,9 @@ internal class SmoothKeeper(private val context: Context, private val state: Edi
     }
 
     fun redo(change: SmoothChange) {
-        val mark = state.scene.layer(change.id)?.aiMarks?.firstOrNull { it.kind == AiKind.Smooth } ?: return
-        tools.smoothing = mark.smoothing()
-        tools.apply(AiAction.Smooth, confirmed = true, target = change.id)
+        // Smooth Slowmo is no longer offered as a new action; redoing an old
+        // project's stale smooth mark re-runs the same update directly.
+        kotlinx.coroutines.CoroutineScope(Dispatchers.Main).launch { update(state.scene, change) }
     }
 
     private suspend fun update(scene: Scene, change: SmoothChange) {

@@ -8,13 +8,6 @@ import app.absentmotion.ui.adaptive.deskLayout
 import app.absentmotion.platform.Log
 import app.absentmotion.platform.BackHandler
 import app.absentmotion.audio.soundUri
-import app.absentmotion.ai.AiKind
-import app.absentmotion.ai.aiMarks
-import app.absentmotion.ai.matteSeconds
-import app.absentmotion.ai.processFromMs
-import app.absentmotion.ai.smoothSource
-import app.absentmotion.ai.withSlowmo
-import app.absentmotion.editor.addSplitParts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -70,7 +63,6 @@ import app.absentmotion.ui.theme.enterFade
 import app.absentmotion.ui.theme.presence
 import app.absentmotion.editor.FullColor
 import androidx.compose.runtime.remember
-import app.absentmotion.model.mediaUris
 import androidx.compose.ui.res.stringResource
 import app.absentmotion.R
 import app.absentmotion.ui.tutorial.tutorialGuard
@@ -78,9 +70,6 @@ import app.absentmotion.ui.tutorial.tutorialTarget
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import kotlinx.coroutines.launch
-import androidx.compose.ui.platform.LocalContext
 import app.absentmotion.ui.home.DialogPill
 
 internal val LocalEditorScope = staticCompositionLocalOf<CoroutineScope> { error("outside the editor") }
@@ -106,22 +95,11 @@ fun EditorScreen(state: EditorState, onExit: () -> Unit) {
         }) {
             EditorBody(state, onExit)
             if (!state.lookOnly) {
-                ToolTicks(state)
                 StylePasteHost(state)
-            }
-            state.enhanceCompare?.let { images ->
-                app.absentmotion.ui.editor.panels.NativeOverlayLayer {
-                    app.absentmotion.ui.home.ToolSheet(stringResource(R.string.ai_compare), { state.enhanceCompare = null }, bottom = {
-                        app.absentmotion.ui.home.BigButton(stringResource(R.string.action_close), Modifier.fillMaxWidth().padding(16.dp)) { state.enhanceCompare = null }
-                    }) {
-                        app.absentmotion.ui.editor.effects.EnhanceCompare(images, Modifier.padding(vertical = 16.dp))
-                    }
-                }
             }
             val color = remember { arrayOfNulls<FullColor>(1) }.also { if (state.fullColor != null) it[0] = state.fullColor }[0]
             Presence(state.fullColor != null) { color?.let { app.absentmotion.ui.editor.panels.NativeOverlayLayer { PhoneScreen(onDismiss = { state.endGesture(); state.fullColor = null }, title = stringResource(R.string.color), onConfirm = { state.endGesture(); state.fullColor = null }) { Box(Modifier.fillMaxSize().presence(rise = 16.dp)) { FullColorPicker(state, it) } } } } }
             if (state.cameraOpen) app.absentmotion.ui.editor.panels.NativeOverlayLayer { EditorCamera(state, scope) }
-            if (state.captionsOpen) app.absentmotion.ui.editor.panels.NativeOverlayLayer { CaptionsSheet(state) { state.captionsOpen = false } }
             if (state.recordOpen) app.absentmotion.ui.editor.panels.NativeOverlayLayer { RecordSheet(state, { state.recordOpen = false }) }
             if (deskLayout) SourcePickBar(state, Modifier.align(Alignment.BottomCenter).padding(16.dp).widthIn(max = 560.dp).fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)))
         }
@@ -201,126 +179,12 @@ private fun EditorBody(state: EditorState, onExit: () -> Unit) {
         } else {
             if (wide) WideEditorBody(state, onExit, addLibrary) else PhoneEditorBody(state, onExit, addLibrary)
             SlideOver(state.effectBrowserOpen) { PhoneScreen(onDismiss = { state.effectBrowserOpen = false }, fillWidth = if (!deskLayout && app.absentmotion.ui.adaptive.adaptiveWindowIsWide()) 0.dp else if (wide && LocalConfiguration.current.screenWidthDp >= 900) Dp.Infinity else 720.dp) { app.absentmotion.ui.editor.effects.EffectBrowser(state) } }
-            SlideOver(state.presetsOpen) { PhoneScreen { PresetScreen(state) } }
-            SlideOver(state.toolOpen != 0 || state.userTool != null) { PhoneScreen(fillWidth = 720.dp) { EditorTools(state, LocalEditorScope.current) } }
-            UserToolPanel(state)
-            SplitHost(state)
-            SmoothSlowmoHost(state)
             if (state.quickEffectsOpen) app.absentmotion.ui.editor.panels.NativeOverlayLayer { app.absentmotion.ui.editor.effects.QuickEffectsPalette(state) { state.quickEffectsOpen = false } }
         }
         if (state.beatMarkersOpen) state.selectedLayer?.takeIf { it.soundUri != null }?.let { BeatMarkerSheet(state, it) { state.beatMarkersOpen = false } }
         if (state.beatLinkOpen) state.selectedLayer?.takeIf { it.soundUri != null }?.let { BeatLinkSheet(state, it) { state.beatLinkOpen = false } }
     }
 }
-
-@Composable
-internal fun SplitHost(state: EditorState) {
-    val id = state.splitLayer ?: return
-    val context = LocalContext.current
-    val layer = state.scene.layer(id)
-    val fill = layer?.mediaFill?.takeIf { !it.video }
-    if (layer == null || fill == null) {
-        LaunchedEffect(id) { state.splitLayer = null }
-        return
-    }
-    val rotation = state.scene.media(fill.uri)?.orientation ?: 0
-    androidx.compose.runtime.key(id) {
-        app.absentmotion.ui.home.SplitLayersScreen(
-            app.absentmotion.ui.home.SplitSource(fill.uri, rotation, layer.label, id),
-            onAdd = { source, files -> state.addSplitParts(context, source.layerId, source.name, source.rotation, files) },
-        ) { state.splitLayer = null }
-    }
-}
-
-@Composable
-internal fun SmoothSlowmoHost(state: EditorState) {
-    val id = state.smoothSlowmoLayer ?: return
-    val layer = state.scene.layer(id)
-    val previous = layer?.aiMarks?.firstOrNull { it.kind == AiKind.Smooth }
-    val base = layer?.smoothSource(previous)
-    val fill = base?.mediaFill?.takeIf { it.video }
-    val media = fill?.uri?.let { previous?.media ?: state.scene.media(it) }
-    if (layer == null || base == null || fill == null || media == null) {
-        LaunchedEffect(id) { state.smoothSlowmoLayer = null }
-        return
-    }
-    val fromMs = base.processFromMs
-    val spanMs = (base.matteSeconds(media) * 1000.0).toInt().coerceAtLeast(100)
-    androidx.compose.runtime.key(id) {
-        app.absentmotion.ui.home.SmoothSlowmoScreen(
-            start = app.absentmotion.ui.home.SlowmoSource(fill.uri, media, fromMs, spanMs, layer.label, id, state.scene.fps),
-            engine = state.engine,
-            onApply = { output, options ->
-                val outMs = ((output.declaration.duration / 1000L).toInt()).coerceAtLeast(1)
-                state.edit { scene ->
-                    scene.update(id) { current ->
-                        current.withSlowmo(output.declaration.uri, fill.uri, options, media, base, outMs)
-                    }.withMedia(output.declaration)
-                }
-                state.panel = EditorPanel.Tools
-            },
-        ) { state.smoothSlowmoLayer = null }
-    }
-}
-
-@Composable
-internal fun UserToolPanel(state: EditorState) {
-    val key = state.userPanel ?: return
-    val context = LocalContext.current
-    val scope = LocalEditorScope.current
-    val tools = app.absentmotion.ui.home.rememberUserTools()
-    val tool = tools.firstOrNull { it.key == key }
-    LaunchedEffect(tools, key) { if (tools.isNotEmpty() && tool == null) state.userPanel = null }
-    androidx.compose.runtime.key(key) {
-        app.absentmotion.ui.home.UserToolOpener(tool, remember(state) { state.toolProject(context) }, onAdd = { files ->
-            scope.launch { state.oneStep { files.forEach { state.addToolResult(context, android.net.Uri.fromFile(it)) } } }
-        }, panel = true) { state.userPanel = null }
-    }
-}
-
-@Composable
-internal fun EditorTools(state: EditorState, scope: kotlinx.coroutines.CoroutineScope) {
-    val context = LocalContext.current
-    var shown by remember { mutableIntStateOf(state.toolOpen) }
-    if (state.toolOpen != 0) shown = state.toolOpen
-    var compressFrom by remember { mutableStateOf<android.net.Uri?>(null) }
-    val close = { state.toolOpen = 0 }
-    BackHandler(state.toolOpen != 0) { close() }
-    val add: (android.net.Uri) -> Unit = { uri ->
-        state.toolOpen = 0
-        state.addOpen = false
-        scope.launch { state.addToolResult(context, uri) }
-    }
-    val userKey = state.userTool
-    val userTools = app.absentmotion.ui.home.rememberUserTools()
-    androidx.compose.runtime.CompositionLocalProvider(app.absentmotion.ui.home.LocalAddToProject provides add) {
-        Box(Modifier.fillMaxSize().background(Am.HomeBg)) {
-            if (userKey != null) app.absentmotion.ui.home.UserToolOpener(userTools.firstOrNull { it.key == userKey }, remember(state) { state.toolProject(context) }, onAdd = { files ->
-                state.userTool = null
-                state.addOpen = false
-                scope.launch { state.oneStep { files.forEach { state.addToolResult(context, android.net.Uri.fromFile(it)) } } }
-            }) { state.userTool = null }
-            else when (shown) {
-                1 -> app.absentmotion.ui.home.CompressScreen(compressFrom) { close() }
-                2 -> app.absentmotion.ui.home.DownloaderScreen(state.store, state.settings, {}, { uri -> compressFrom = uri; state.toolOpen = 1 }) { close() }
-                3 -> app.absentmotion.ui.home.TrimScreen { close() }
-                4 -> app.absentmotion.ui.home.ExtractAudioScreen { close() }
-                5 -> app.absentmotion.ui.home.GifScreen { close() }
-                6 -> app.absentmotion.ui.home.EnhanceImageScreen { close() }
-                7 -> app.absentmotion.ui.home.SendScreen(state.store, state.projectId) { close() }
-                8 -> app.absentmotion.ui.home.ConvertImageScreen { close() }
-                9 -> app.absentmotion.ui.home.MergeScreen { close() }
-                10 -> app.absentmotion.ui.home.SplitLayersScreen(null, onAdd = { source, files ->
-                    state.addSplitParts(context, null, source.name, source.rotation, files)
-                    state.addOpen = false
-                }) { close() }
-                11 -> app.absentmotion.ui.home.SmoothSlowmoScreen(engine = state.engine) { close() }
-                12 -> app.absentmotion.ui.home.FrameGrabScreen(state) { close() }
-            }
-        }
-    }
-}
-
 
 @Composable
 private fun SlideOver(open: Boolean, content: @Composable () -> Unit) {
@@ -351,12 +215,20 @@ private fun PhoneEditorBody(state: EditorState, onExit: () -> Unit, addLibrary: 
                     if (state.settings.transitionInPreview) TransitionButton(state, Modifier.align(Alignment.BottomStart).padding(12.dp).tutorialTarget("transition"))
                     HistoryNotes(state, Modifier.align(Alignment.BottomCenter))
                 }
+                val screen = LocalConfiguration.current
+                val defaultLower = if (isTablet(screen.smallestScreenWidthDp)) maxOf(280, screen.screenHeightDp * 2 / 5).dp else 280.dp
+                // Resize bar above the play button: drag to trade height
+                // between the preview box and the timeline.
+                var resizedLower by remember { mutableStateOf<Dp?>(null) }
+                val maxLower = maxOf(MinLower, available - EditorBars - MinPreview - ResizeBarHeight)
+                val wanted = (resizedLower ?: defaultLower).coerceIn(MinLower, maxLower)
+                TimelineResizeBar(stringResource(R.string.history_size), Modifier.enterFade(skip = shown)) { drag ->
+                    resizedLower = (wanted - drag).coerceIn(MinLower, maxLower)
+                }
                 Box(Modifier.fillMaxWidth().height(46.dp).enterFade(skip = shown).tutorialTarget("playbar")) {
                     PlayBar(state, Modifier.fillMaxSize().tutorialGuard(any = true))
                     LevelMeter(state, Modifier.align(Alignment.BottomStart).fillMaxWidth().height(2.1.dp))
                 }
-                val screen = LocalConfiguration.current
-                val wanted = if (isTablet(screen.smallestScreenWidthDp)) maxOf(280, screen.screenHeightDp * 2 / 5).dp else 280.dp
                 val lower = lowerPanelHeight(available, wanted)
                 val scroll = androidx.compose.foundation.rememberScrollState()
                 LaunchedEffect(scroll) { androidx.compose.runtime.snapshotFlow { scroll.maxValue }.collect { scroll.scrollTo(it) } }
@@ -375,6 +247,7 @@ internal fun lowerPanelHeight(available: Dp, wanted: Dp): Dp = minOf(wanted, max
 private val EditorBars = 88.dp
 private val MinPreview = 120.dp
 private val MinLower = 140.dp
+private val ResizeBarHeight = 18.dp
 
 @Composable
 internal fun LowerPanels(state: EditorState, addLibrary: AddLibrary, top: Boolean = false, transitionHere: Boolean = true) {

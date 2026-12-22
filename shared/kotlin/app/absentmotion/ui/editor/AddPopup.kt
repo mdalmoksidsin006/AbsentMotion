@@ -1,14 +1,11 @@
 package app.absentmotion.ui.editor
 
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
 
 import app.absentmotion.platform.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,11 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -41,20 +34,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.layout.ContentScale
-import app.absentmotion.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import app.absentmotion.library.SavedTemplate
-import app.absentmotion.library.TemplateStore
-import app.absentmotion.ui.home.EmbedRequest
-import app.absentmotion.ui.home.rememberFileBitmap
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableIntStateOf
@@ -66,10 +45,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -120,14 +97,13 @@ private class Tab(@StringRes val label: Int, val icon: ImageVector)
 
 private val Tabs = listOf(
     Tab(R.string.add_tab_shape, ChromeIcons.ShapeTab), Tab(R.string.add_tab_media, ChromeIcons.MediaTab), Tab(R.string.add_tab_audio, ChromeIcons.AudioTab),
-    Tab(R.string.add_tab_object_asset, ChromeIcons.ObjectTab), Tab(R.string.add_tab_template, ChromeIcons.TemplateTab),
-    Tab(R.string.add_tab_tools, app.absentmotion.ui.home.HomeIcons.ToolsTab),
+    Tab(R.string.add_tab_object_asset, ChromeIcons.ObjectTab),
 )
 
 @Composable
 internal fun AddPopup(state: EditorState, modifier: Modifier = Modifier, library: AddLibrary, side: (@Composable (content: @Composable () -> Unit, rail: @Composable () -> Unit) -> Unit)? = null) {
     var selectedTab by remember { mutableIntStateOf(0) }
-    BackHandler(side == null && state.toolOpen == 0) { state.addOpen = false }
+    BackHandler(side == null) { state.addOpen = false }
     if (side != null) {
         side({
             Column(Modifier.fillMaxSize()) {
@@ -182,7 +158,7 @@ internal val LocalSideLibrary = androidx.compose.runtime.compositionLocalOf { fa
 
 @Composable
 private fun TabPage(tab: Int, state: EditorState, library: AddLibrary) {
-    when (tab) { 0 -> ShapePages(state, Modifier.fillMaxSize()); 1 -> MediaTab(state, Modifier.fillMaxSize(), library); 3 -> ObjectPage(state, Modifier.fillMaxSize()); 4 -> TemplatePage(state, Modifier.fillMaxSize()); 5 -> ProjectToolsGrid(state, Modifier.fillMaxSize()); else -> AudioTab(state, Modifier.fillMaxSize(), library) }
+    when (tab) { 0 -> ShapePages(state, Modifier.fillMaxSize()); 1 -> MediaTab(state, Modifier.fillMaxSize(), library); 3 -> ObjectPage(state, Modifier.fillMaxSize()); else -> AudioTab(state, Modifier.fillMaxSize(), library) }
 }
 
 internal fun Modifier.railSlide(count: Int, step: androidx.compose.ui.unit.Dp, pick: (Int) -> Unit): Modifier = pointerInput(count, step) {
@@ -291,93 +267,11 @@ internal fun Modifier.scrollShade(back: Boolean, forward: Boolean, vertical: Boo
 }
 
 @Composable
-internal fun ProjectToolsGrid(state: EditorState, modifier: Modifier) {
-    val importLink = app.absentmotion.ui.home.LocalImportLink.current
-    val tools = app.absentmotion.ui.home.projectTools(state.settings, importLink != null)
-    val userTools = app.absentmotion.ui.home.rememberUserTools().filter { "editor" in it.manifest.where && it.usable }
-    val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-    LazyVerticalGrid(GridCells.Adaptive(80.dp), modifier.clipToBounds().scrollShade(grid.canScrollBackward, grid.canScrollForward), grid) {
-        items(tools, key = { it }) { id ->
-            val tool = app.absentmotion.ui.home.toolInfo(id)
-            val press = remember { MutableInteractionSource() }
-            Column(
-                Modifier.testTag("project-grid-tool-$id").fillMaxWidth().height(96.dp).tutorialGuard().pressScale(press, TilePress).clickable(press, LocalIndication.current) { state.openTool(id, importLink) },
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-            ) {
-                Icon(tool.icon, null, Modifier.size(28.dp), tint = Am.OnDark)
-                Text(stringResource(tool.title), Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp), color = Am.OnDark, fontSize = 12.sp, lineHeight = 14.sp, textAlign = TextAlign.Center, maxLines = 3)
-            }
-        }
-        items(userTools, key = { app.absentmotion.ui.home.UserToolPrefix + it.key }) { tool ->
-            val press = remember { MutableInteractionSource() }
-            Column(
-                Modifier.fillMaxWidth().height(96.dp).tutorialGuard().pressScale(press, TilePress).clickable(press, LocalIndication.current) { state.openUserTool(tool.key, tool.manifest.panel) },
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-            ) {
-                Icon(remember(tool.hash) { app.absentmotion.ui.home.toolLogo(tool) } ?: app.absentmotion.ui.home.HomeIcons.ToolsTab, null, Modifier.size(28.dp), tint = Am.OnDark)
-                Text(tool.manifest.name, Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp), color = Am.OnDark, fontSize = 12.sp, lineHeight = 14.sp, textAlign = TextAlign.Center, maxLines = 3)
-            }
-        }
-    }
-}
-
-internal fun EditorState.openTool(id: String, importLink: (() -> Unit)?) {
-    when (id) {
-        "importer" -> importLink?.invoke()
-        "send" -> { commitTyping(); endGesture(); toolOpen = 7 }
-        else -> toolOpen = app.absentmotion.ui.home.toolInfo(id).open
-    }
-}
-
-@Composable
-private fun TemplatePage(state: EditorState, modifier: Modifier) {
-    val context = LocalContext.current
-    val saved by produceState(emptyList<SavedTemplate>()) { value = withContext(Dispatchers.IO) { TemplateStore(context).list() } }
-    var all by remember { mutableStateOf(false) }
-    fun open(t: SavedTemplate) { all = false; state.addOpen = false; EmbedRequest.templateId = t.id }
-    LazyVerticalGrid(GridCells.Adaptive(80.dp), modifier.clipToBounds()) {
-        item(key = "all") {
-            val press = remember { MutableInteractionSource() }
-            Column(Modifier.fillMaxWidth().height(96.dp).tutorialGuard().pressScale(press, TilePress).clickable(press, LocalIndication.current) { all = true },
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                MediaGridIcon(Modifier.size(24.dp))
-                Text(stringResource(R.string.view_all), color = Am.OnDark, fontSize = 16.sp, maxLines = 1)
-            }
-        }
-        items(saved, key = { it.id }) { t -> TemplateCell(t, Modifier.fillMaxWidth().height(96.dp)) { open(t) } }
-    }
-    if (all) Dialog({ all = false }, DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(Am.Panel).systemBarsPadding().padding(8.dp)) {
-            if (saved.isEmpty()) Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-                Text(stringResource(R.string.templates_nothing_here), color = Am.OnDark, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                Text(stringResource(R.string.templates_nothing_here_hint), Modifier.padding(top = 8.dp), color = Am.OnDarkDim, fontSize = 15.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
-            } else LazyVerticalGrid(GridCells.Fixed(3), Modifier.weight(1f)) {
-                items(saved, key = { it.id }) { t -> TemplateCell(t, Modifier.fillMaxWidth().height(140.dp)) { open(t) } }
-            }
-            Box(Modifier.fillMaxWidth().height(48.dp).tutorialGuard().clickable { all = false }, Alignment.Center) { Text(stringResource(R.string.action_close), color = Am.Accent, fontSize = 18.sp) }
-        }
-    }
-}
-
-@Composable
-private fun TemplateCell(template: SavedTemplate, modifier: Modifier, onClick: () -> Unit) {
-    val press = remember { MutableInteractionSource() }
-    Box(modifier.tutorialGuard().padding(horizontal = 2.5.dp, vertical = 10.dp).pressScale(press, TilePress).background(Color.Black).clickable(press, LocalIndication.current, onClick = onClick)) {
-        rememberFileBitmap(template.thumbnail, template.modified)?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-        Text(
-            template.title, Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0x66000000)).padding(horizontal = 3.dp),
-            color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
 private fun QuickBar(state: EditorState, modifier: Modifier, close: Boolean = true) {
     Column(modifier) {
         QuickItem(R.string.add_quick_freehand_brush, ChromeIcons.Freehand, height = 61.dp, iconTop = 7.dp, labelTop = 35.dp, onClick = { state.startFreehand() })
         QuickItem(R.string.add_quick_pen_tool, ChromeIcons.VectorDrawing, height = 61.dp, iconTop = 6.5.dp, labelTop = 35.dp, onClick = { state.startVectorDrawing() })
         QuickItem(R.string.add_quick_text, ChromeIcons.TextTool, height = 48.dp, iconTop = 4.dp, labelTop = 31.dp, target = "add_text", onClick = { state.addText() })
-        QuickItem(R.string.add_quick_captions, ChromeIcons.Captions, height = 48.dp, iconTop = 4.dp, labelTop = 31.dp, onClick = { state.addOpen = false; state.captionsOpen = true })
         if (close) BarButton(ChromeIcons.CloseThick, stringResource(R.string.action_close), Modifier.fillMaxWidth().weight(1f)) { state.addOpen = false }
     }
 }
@@ -404,32 +298,3 @@ internal class AtLeastTwo(private val cell: Dp) : GridCells {
     }
 }
 
-@Composable
-internal fun ProjectToolsPreview(modifier: Modifier = Modifier, grid: @Composable (columns: Int) -> Unit) {
-    val label = stringResource(R.string.add_tab_tools)
-    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(PopupBar)) {
-        Column(Modifier.weight(1f)) {
-            Box(Modifier.clearAndSetSemantics { contentDescription = label }) {
-                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(58.dp).clipToBounds()) {
-                    val tabWidth = minOf(64.dp, (maxWidth - 6.dp) / (Tabs.size - 1))
-                    Row(Modifier.fillMaxHeight().horizontalScroll(androidx.compose.foundation.rememberScrollState(Int.MAX_VALUE), enabled = false).padding(start = 6.dp)) {
-                        Tabs.forEachIndexed { i, tab -> TabButton(tab, active = i == Tabs.lastIndex, enabled = true, Modifier.width(tabWidth)) {} }
-                    }
-                }
-                Box(Modifier.matchParentSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
-            }
-            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().background(Am.Panel).padding(bottom = 8.dp)) {
-                grid(maxOf(1, (maxWidth / 80.dp).toInt()))
-            }
-        }
-        Box(Modifier.width(SideRailWidth).clearAndSetSemantics {}) {
-            Column {
-                QuickItem(R.string.add_quick_freehand_brush, ChromeIcons.Freehand, height = 61.dp, iconTop = 7.dp, labelTop = 35.dp) {}
-                QuickItem(R.string.add_quick_pen_tool, ChromeIcons.VectorDrawing, height = 61.dp, iconTop = 6.5.dp, labelTop = 35.dp) {}
-                QuickItem(R.string.add_quick_text, ChromeIcons.TextTool, height = 48.dp, iconTop = 4.dp, labelTop = 31.dp) {}
-                QuickItem(R.string.add_quick_captions, ChromeIcons.Captions, height = 48.dp, iconTop = 4.dp, labelTop = 31.dp) {}
-            }
-            Box(Modifier.matchParentSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
-        }
-    }
-}

@@ -49,14 +49,14 @@ internal fun Motion.tilePicture(): TilePicture {
     val ids = fx.map { it.id.removePrefix("absent.") }.toSet()
     fun uses(vararg names: String) = names.any { it in ids }
     return when {
-        uses("glitch", "pixelate", "blocknoise", "vhs") -> TilePicture.Glitch
-        uses("rgbsplit", "chromaticzoomblur") -> TilePicture.Split
+        uses("glitch", "mosaic", "vhs") -> TilePicture.Glitch
+        uses("chromaticzoomblur") -> TilePicture.Split
         uses("exposure", "lightglow", "saturationvibrance") -> TilePicture.Light
-        uses("flip") -> TilePicture.Flip
+        uses("rasterextrude") -> TilePicture.Flip
         uses("autoshake", "randomjitter") -> if (uses("motionblur", "radialblur")) TilePicture.BlurShake else TilePicture.Shake
-        uses("bulge", "wavewarp", "twirl") -> TilePicture.Warp
-        uses("blur") -> TilePicture.Blur
-        uses("directionalblur", "smear", "motionblur", "radialblur", "spinblur", "echo") -> TilePicture.MotionBlur
+        uses("ripple", "twirl") -> TilePicture.Warp
+        uses("gaussianblur") -> TilePicture.Blur
+        uses("directionalblur", "motionblur", "radialblur", "spinblur", "echo") -> TilePicture.MotionBlur
         category == MotionCategory.Bounce -> TilePicture.Bounce
         else -> TilePicture.Move
     }
@@ -173,8 +173,8 @@ private fun Motion.pose(u: Float, inSide: Boolean, w: Float, h: Float): Pose {
         when (effect.id) {
             "absent.solid" -> pose.tint = Color(parseColor(effect.fixed["color"]) ?: 0).copy(alpha = amount)
             "absent.exposure" -> applyExposure(pose, effect.keyed, amount)
-            "absent.blur" -> pose.blur = max(pose.blur, amount)
-            "absent.smear", "absent.directionalblur" -> pose.smear = max(pose.smear, amount)
+            "absent.blur", "absent.gaussianblur" -> pose.blur = max(pose.blur, amount)
+            "absent.directionalblur" -> pose.smear = max(pose.smear, amount)
             "absent.motionblur" -> {
                 if (looks.any { it.prop == "rotation" }) pose.spinSmear = max(pose.spinSmear, speed)
                 else pose.smear = max(pose.smear, speed)
@@ -185,7 +185,6 @@ private fun Motion.pose(u: Float, inSide: Boolean, w: Float, h: Float): Pose {
                 pose.split = max(pose.split, amount)
             }
             "absent.spinblur" -> pose.spinSmear = max(pose.spinSmear, amount)
-            "absent.rgbsplit" -> pose.split = max(pose.split, amount)
             "absent.glitch" -> {
                 pose.glitch = max(pose.glitch, amount)
                 pose.split = max(pose.split, amount)
@@ -198,8 +197,7 @@ private fun Motion.pose(u: Float, inSide: Boolean, w: Float, h: Float): Pose {
                 pose.shakeY = max(pose.shakeY, sy)
             }
             "absent.randomjitter" -> pose.jitter = max(pose.jitter, amount)
-            "absent.bulge" -> pose.bulge = max(pose.bulge, amount)
-            "absent.wavewarp" -> pose.wave = max(pose.wave, amount)
+            "absent.ripple" -> pose.wave = max(pose.wave, amount)
             "absent.lightglow" -> pose.glow = max(pose.glow, amount)
             "absent.saturationvibrance" -> {
                 val sat = effect.keyed["saturation"]?.let { it.first + (it.second - it.first) * amount } ?: 0f
@@ -215,14 +213,14 @@ private fun Motion.pose(u: Float, inSide: Boolean, w: Float, h: Float): Pose {
                 pose.clockFrom = if (effect.fixed["direction"] == "1") 1f else 0f
             }
             "absent.dissolve" -> pose.alpha *= 1f - amount
-            "absent.pixelate", "absent.blocknoise" -> pose.glitch = max(pose.glitch, amount)
+            "absent.mosaic" -> pose.glitch = max(pose.glitch, amount)
             "absent.vhs" -> {
                 pose.glitch = max(pose.glitch, amount)
                 pose.split = max(pose.split, amount)
             }
             "absent.echo" -> pose.zoomSmear = max(pose.zoomSmear, amount)
             "absent.twirl" -> pose.turn += 40f * amount
-            "absent.flip" -> {
+            "absent.rasterextrude" -> {
                 pose.rotX += (effect.keyed["rotX"]?.second ?: 0f) * amount
                 pose.rotY += (effect.keyed["rotY"]?.second ?: 0f) * amount
             }

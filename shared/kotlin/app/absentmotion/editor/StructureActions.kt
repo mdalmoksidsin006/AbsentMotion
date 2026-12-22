@@ -102,6 +102,34 @@ fun EditorState.addNull() = addAndSelect(
     ),
 )
 
+/**
+ * An adjustment layer is a full-frame rectangle whose first effect is Copy Background
+ * (absent.backdrop): it copies everything drawn beneath it, so every effect added after
+ * it — Shake included — applies to that copy of the layers below, only while this layer
+ * is in range. Layers above it are drawn afterwards and are not affected.
+ */
+fun EditorState.addAdjustment() {
+    val attrs = newLayerAttrs(numbered(AppText.get(R.string.structure_adjustment)))
+    attrs["fillType"] = "color"
+    attrs["mediaFillMode"] = "fill"
+    attrs["s"] = ".rect"
+    attrs["adjustment"] = "true"
+    fun property(name: String, type: String, value: String) =
+        XmlNode("property", mapOf("name" to name, "type" to type, "value" to value))
+    addAndSelect(
+        XmlNode("shape", attrs, listOf(
+            XmlNode("transform", children = listOf(XmlNode("location", mapOf("value" to formatFloats(floatArrayOf(scene.width / 2f, scene.height / 2f, 0f))))))),
+            XmlNode("fillColor", mapOf("value" to "#ff000000")),
+            property("size", "vec2", formatFloats(floatArrayOf(scene.width / 2f, scene.height / 2f))),
+            XmlNode("effect", mapOf("id" to "absent.backdrop", "hidden" to "false"), listOf(
+                property("mix", "float", "0.000000"),
+                property("mask", "bool", "false"),
+                property("spill", "bool", "true"),
+            )),
+        )),
+    )
+}
+
 fun EditorState.addModel(uri: String, name: String) {
     fun value(name: String, v: Float) = XmlNode("property", mapOf("name" to name, "type" to "float", "value" to formatFloats(floatArrayOf(v))))
     addAndSelect(
@@ -578,6 +606,23 @@ fun EditorState.setParentOfChosen(parentId: Long?): Int {
     val (next, skipped) = scene.parented(MultiSelect.ids, parentId, sampleMs)
     if (next.node !== scene.node) edit { next }
     return skipped
+}
+
+/**
+ * Null connection: parent [childId] to [parentId] (a Null layer) without
+ * changing the selection. Rebased like [setParent], so the child keeps its
+ * on-screen place and then follows the Null when the Null moves.
+ * Returns false when nothing changed (same parent, cycle, or missing layer).
+ */
+fun EditorState.connectToParent(childId: Long, parentId: Long): Boolean {
+    if (childId == parentId) return false
+    val child = scene.layer(childId) ?: return false
+    if (scene.layer(parentId) == null) return false
+    if (child.node["parent"]?.toLongOrNull() == parentId) return false
+    val (next, skipped) = scene.parented(listOf(childId), parentId, sampleMs)
+    if (skipped > 0 || next.node === scene.node) return false
+    edit { next }
+    return true
 }
 
 suspend fun EditorState.alignSelection(edge: Int) {

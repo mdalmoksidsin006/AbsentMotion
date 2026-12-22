@@ -148,7 +148,6 @@ internal fun DeskMulti(state: EditorState, modifier: Modifier) {
             else Toast.makeText(context, context.resources.getQuantityString(R.plurals.multi_applied_count, 0, "0"), Toast.LENGTH_SHORT).show()
         },
         MultiTile(PanelIcons.Speed, R.string.multi_stretch_timing, layers.any { it.endTime > it.startTime }) { state.playing = false; stretch = layers.map { it.id }.toSet() },
-        MultiTile(PanelIcons.Star, R.string.multi_presets, some) { state.playing = false; state.presetsOpen = true },
         MultiTile(ChromeIcons.CopyPaste, R.string.menu_paste_style, style, if (style) null else noStyle) { styleToast(context, state.pasteStyleOnChosen()) },
         MultiTile(ChromeIcons.PasteStyle, R.string.style_options, style, if (style) null else noStyle) { state.openStylePaste() },
         MultiTile(PanelIcons.AudioMuted, R.string.structure_remove_audio_all, layers.any { it.mediaFill?.video == true }, noSound) {

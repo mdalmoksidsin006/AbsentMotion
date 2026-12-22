@@ -79,7 +79,7 @@ internal fun GifScreen(initial: Uri? = null, onClose: () -> Unit) {
         Spacer(Modifier.height(20.dp))
         PickCard(picked, pick.problem != null, !work.running, R.string.tools_choose_video, pick.problem ?: R.string.compress_unreadable) { pick.launch() }
         val done = work.step as? ToolStep.Done
-        if (done != null) ToolResult(done.result, ExportKind.Gif)
+        if (done != null) ToolResult(done.result, ExportKind.Frame)
         if (picked != null && source != null) {
             SectionTitle(stringResource(R.string.tools_part))
             RangePicker(picked.uri, source.durationUs, range, null, false, MAX_GIF_US, !work.running) { next: TrimRange -> work.change { range = next } }

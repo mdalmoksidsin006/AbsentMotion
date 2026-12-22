@@ -22,7 +22,7 @@ object StagedExports {
         DigestOutputStream(sink, hash).writeUtf8 { out ->
             scene.node.with("modifiedTime", null).writeXml(out)
             out.append('\n').append(settings.toString()).append('\n').append(kind.toString())
-            if (kind == ExportKind.Frame || kind == ExportKind.FrameAs) out.append("@$frame")
+            if (kind == ExportKind.Frame) out.append("@$frame")
             out.append("\n${app.absentmotion.BuildConfig.VERSION_CODE}:$effects\n")
             for (offset in media.indices step 8192) out.write(media, offset, minOf(8192, media.length - offset))
         }

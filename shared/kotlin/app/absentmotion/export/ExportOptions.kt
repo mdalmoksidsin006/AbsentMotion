@@ -1,7 +1,5 @@
 package app.absentmotion.export
 
-import app.absentmotion.model.xmlBytes
-
 import androidx.annotation.StringRes
 import app.absentmotion.Feature
 import app.absentmotion.R
@@ -9,12 +7,11 @@ import app.absentmotion.Tier
 import app.absentmotion.i18n.UiText
 import app.absentmotion.i18n.txt
 import app.absentmotion.model.Scene
-import app.absentmotion.model.mediaUris
 import java.util.Locale
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-enum class ExportKind { Video, Package, Frame, FrameAs, Sequence, Gif, Xml, Audio }
+enum class ExportKind { Video, Frame, Audio }
 
 data class Resolution(val label: String, val shortSide: Int)
 
@@ -24,9 +21,7 @@ val VideoResolutions = listOf(
     Resolution("270p", 270), Resolution("180p", 180),
 )
 
-val GifResolutions = VideoResolutions.filter { it.shortSide <= 720 }
 val VideoFrameRates = listOf(10, 15, 24, 25, 30, 48, 50, 60)
-val GifFrameRates = listOf(5, 10, 12, 15, 20, 25, 30)
 
 enum class Codec(val label: String, val mime: String, val bitsVsH264: Double) {
     H264("H.264/AVC", "video/avc", 1.0),
@@ -196,8 +191,6 @@ fun defaultSettings(kind: ExportKind, scene: Scene): ExportSettings = when (kind
         VideoResolutions.firstOrNull { it.shortSide <= minOf(scene.width, scene.height) }?.shortSide ?: VideoResolutions.last().shortSide,
         scene.fps,
     )
-    ExportKind.Gif -> ExportSettings(360, 15)
-    ExportKind.FrameAs -> ExportSettings(360, 30, image = ImageKind.Jpeg)
     else -> ExportSettings(360, 30)
 }
 
@@ -212,11 +205,7 @@ fun exportSize(scene: Scene, shortSide: Int, even: Boolean): Pair<Int, Int> {
 fun frameCount(scene: Scene, fps: Int): Int =
     if (fps == scene.fps) scene.lastFrame + 1 else (((scene.totalTime + 1L) * fps + 999) / 1000).toInt().coerceAtLeast(1)
 
-fun gifFrameCount(scene: Scene, fps: Int): Int = gifFrameCount(frameCount(scene, fps), fps)
-
 fun frameTimeMs(scene: Scene, fps: Int, index: Int): Int = if (fps == scene.fps) scene.frameStart(index) else (index * 1000L / fps).toInt()
-
-fun sequenceFrameName(index: Int, ext: String): String = String.format(Locale.ROOT, "frame_%05d.%s", index + 1, ext)
 
 fun videoBitrate(width: Int, height: Int, s: ExportSettings): Int {
     if (s.bitrate > 0) return s.bitrate
@@ -252,31 +241,18 @@ const val GifBytesPerPixel = 0.6
 
 fun optionNote(kind: ExportKind, scene: Scene, s: ExportSettings): UiText? = when (kind) {
     ExportKind.Video -> txt(R.string.export_note_video, s.container.label, if (s.codec == Codec.H264) "" else s.codec.shortName + " ", resolutionLabel(s.shortSide), "${s.fps}")
-    ExportKind.Sequence -> txt(R.string.export_note_sequence, txt(s.image.label), resolutionLabel(s.shortSide), "${s.fps}")
-    ExportKind.Gif -> exportSize(scene, s.shortSide, false).let { txt(R.string.export_note_gif, "${it.first}", "${it.second}", "${s.fps}") }
-    ExportKind.Package -> txt(R.string.export_note_package)
-    ExportKind.Xml -> txt(R.string.export_note_xml)
     ExportKind.Audio -> audioOnlySummary(s)
     ExportKind.Frame -> null
-    ExportKind.FrameAs -> if (s.image.lossy) txt(R.string.export_note_image_quality, txt(s.image.label), "${s.imageQuality}") else txt(s.image.label)
 }
 
 fun estimateBytes(kind: ExportKind, scene: Scene, s: ExportSettings, hasAudio: Boolean, bitrates: IntRange? = null): Long {
     val seconds = (scene.totalTime + 1) / 1000.0
-    val frames = frameCount(scene, s.fps)
     return when (kind) {
         ExportKind.Video -> exportSize(scene, s.shortSide, true).let {
             (videoBitrate(it.first, it.second, s, bitrates) / 8.0 * seconds).toLong() + audioTrackBytes(scene, s, hasAudio)
         }
-        ExportKind.Gif -> exportSize(scene, s.shortSide, false).let { it.first.toLong() * it.second * gifFrameCount(frames, s.fps) * GifBytesPerPixel }.toLong()
-        ExportKind.Sequence -> exportSize(scene, s.shortSide, false).let {
-            (it.first.toLong() * it.second * frames * s.image.bytesPerPixel)
-        }.toLong()
         ExportKind.Frame -> (scene.width.toLong() * scene.height * ImageKind.Png.bytesPerPixel).toLong()
-        ExportKind.FrameAs -> (scene.width.toLong() * scene.height * s.image.bytesPerPixel).toLong()
-        ExportKind.Xml -> scene.savedNode().xmlBytes()
         ExportKind.Audio -> (audioBytesPerSecond(s) * seconds).toLong() + 4096
-        ExportKind.Package -> scene.savedNode().xmlBytes() + scene.packageBytes()
     }
 }
 

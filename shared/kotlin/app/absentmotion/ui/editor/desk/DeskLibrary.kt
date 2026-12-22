@@ -1,6 +1,5 @@
 package app.absentmotion.ui.editor
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -15,13 +14,10 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -37,7 +33,6 @@ import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.res.stringResource
@@ -53,23 +48,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupPositionProvider
 import app.absentmotion.R
 import app.absentmotion.editor.*
-import app.absentmotion.library.ProjectInfo
-import app.absentmotion.library.ProjectStore
-import app.absentmotion.library.SavedTemplate
-import app.absentmotion.library.TemplateStore
 import app.absentmotion.model.ShapeCatalog
-import app.absentmotion.platform.BitmapFactory
 import app.absentmotion.platform.Hint
-import app.absentmotion.platform.LocalContext
-import app.absentmotion.platform.asImageBitmap
-import app.absentmotion.ui.home.EmbedRequest
-import app.absentmotion.ui.home.rememberFileBitmap
 import app.absentmotion.ui.theme.Am
 import app.absentmotion.ui.tutorial.tutorialTarget
 import app.absentmotion.ui.tutorial.tutorialGuard
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 private class Section(val title: Int, val rail: Int, val icon: ImageVector)
 
@@ -79,9 +62,7 @@ private val Sections = listOf(
     Section(R.string.add_tab_shape, R.string.add_tab_shape, ChromeIcons.ShapeTab),
     Section(R.string.add_quick_text, R.string.add_quick_text, ChromeIcons.TextTool),
     Section(R.string.add_tab_object_asset, R.string.desk_objects, ChromeIcons.ObjectTab),
-    Section(R.string.add_tab_template, R.string.add_tab_template, ChromeIcons.TemplateTab),
     Section(R.string.desk_draw, R.string.desk_draw, ChromeIcons.Freehand),
-    Section(R.string.add_tab_tools, R.string.add_tab_tools, app.absentmotion.ui.home.HomeIcons.ToolsTab),
 )
 
 internal val DeskRailHeight = (Sections.size * 54 + 8).dp
@@ -126,19 +107,8 @@ internal fun DeskLibrary(state: EditorState, library: AddLibrary, tab: Int, modi
                 }
                 3 -> DeskGrid(Modifier.fillMaxSize()) {
                     item { DeskIconTile(state, stringResource(R.string.add_quick_text), ChromeIcons.TextTool, target = "lib_text") { state.addText() } }
-                    item { DeskIconTile(state, stringResource(R.string.add_quick_captions), ChromeIcons.Captions, direct = false) { state.captionsOpen = true } }
                 }
                 4 -> DeskObjects(state)
-                5 -> DeskTemplates(state)
-                7 -> Column(Modifier.fillMaxSize().deskVerticalScroll().padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val importLink = app.absentmotion.ui.home.LocalImportLink.current
-                    DeskProjectTools(state, importLink)
-                    app.absentmotion.ui.home.rememberUserTools().filter { "editor" in it.manifest.where && it.usable }.forEach { tool ->
-                        androidx.compose.runtime.key(app.absentmotion.ui.home.UserToolPrefix + tool.key) {
-                            DeskToolRow(app.absentmotion.ui.home.HomeIcons.ToolsTab, tool.manifest.name, tool.manifest.description) { state.openUserTool(tool.key, tool.manifest.panel) }
-                        }
-                    }
-                }
                 else -> Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     DeskToolRow(ChromeIcons.Freehand, stringResource(R.string.add_quick_freehand_brush), stringResource(R.string.desk_draw_freehand_hint)) { state.startFreehand() }
                     DeskToolRow(ChromeIcons.VectorDrawing, stringResource(R.string.add_quick_pen_tool), stringResource(R.string.desk_draw_pen_hint)) { state.startVectorDrawing() }
@@ -182,14 +152,6 @@ internal fun DeskTile(state: EditorState, label: String, picture: @Composable ()
         }
     }
     DeskTip(if (detail != null) "$label · $detail" else label) { if (direct && enabled) DeskContext(add, reveal, remove) { body() } else body() }
-}
-
-@Composable
-internal fun DeskProjectTools(state: EditorState, importLink: (() -> Unit)?) {
-    app.absentmotion.ui.home.projectTools(state.settings, importLink != null).forEach { id ->
-        val tool = app.absentmotion.ui.home.toolInfo(id)
-        androidx.compose.runtime.key(id) { Box(Modifier.testTag("project-tool-$id")) { DeskToolRow(tool.icon, stringResource(tool.title), stringResource(tool.about)) { state.openTool(id, importLink) } } }
-    }
 }
 
 @Composable
@@ -324,85 +286,13 @@ internal object DeskGhost { var picture by mutableStateOf<(@Composable () -> Uni
 
 @Composable
 internal fun DeskObjects(state: EditorState) {
-    var picking by remember { mutableStateOf(false) }
     var speaking by remember { mutableStateOf(false) }
-    val import = rememberObjectImport(state)
-    if (picking) Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().height(36.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            DeskIcon(ChromeIcons.Back, stringResource(R.string.topbar_back)) { picking = false }
-            Text(stringResource(R.string.structure_asset_project), color = Am.OnDarkDim, fontSize = 13.sp, maxLines = 1)
-        }
-        DeskElementPicker(state)
-    } else DeskGrid(Modifier.fillMaxSize()) {
+    DeskGrid(Modifier.fillMaxSize()) {
         item { DeskIconTile(state, stringResource(R.string.camera), PanelIcons.Camera, enabled = !state.inGroup) { state.addCamera() } }
-        item { DeskIconTile(state, stringResource(R.string.light_layer), PanelIcons.Brightness) { state.addLight() } }
         item { DeskIconTile(state, stringResource(R.string.structure_null), ChromeIcons.NullObject) { state.addNull() } }
-        item { DeskIconTile(state, stringResource(R.string.structure_empty_group), SelectionIcons.Group) { state.addEmptyGroup() } }
-        item { DeskIconTile(state, stringResource(R.string.structure_asset_project), ChromeIcons.AssetProject, direct = false) { picking = true } }
-        item { DeskIconTile(state, stringResource(R.string.structure_import_svg), ChromeIcons.ImportSvg, direct = false) { if (!import.reading) import.svg() } }
-        item { DeskIconTile(state, stringResource(R.string.structure_3d_model), ChromeIcons.Model3d, direct = false) { if (!import.reading) import.model() } }
+        item { DeskIconTile(state, stringResource(R.string.structure_adjustment), ChromeIcons.Adjustment) { state.addAdjustment() } }
         item { DeskIconTile(state, stringResource(R.string.text_to_speech), ChromeIcons.Captions, direct = false) { speaking = true } }
     }
     if (speaking) VoiceSheet(state) { speaking = false }
 }
 
-@Composable
-private fun DeskElementPicker(state: EditorState) {
-    val context = LocalContext.current
-    val store = remember { ProjectStore(context.applicationContext) }
-    val scope = LocalEditorScope.current
-    var items by remember { mutableStateOf<List<ProjectInfo>?>(null) }
-    LaunchedEffect(Unit) {
-        items = withContext(Dispatchers.IO) {
-            store.list().filter { it.id != state.projectId }.sortedWith(compareByDescending<ProjectInfo> { it.isElement }.thenByDescending { it.modified })
-        }
-    }
-    var search by remember { mutableStateOf("") }
-    val query = debounced(search)
-    val list = items
-    val shown = remember(list, query) { list?.filter { matchesSearch(query, it.title) } }
-    Column(Modifier.fillMaxSize()) {
-        SearchField(search, { search = it }, Modifier.padding(horizontal = 12.dp, vertical = 4.dp).fillMaxWidth().height(36.dp), hint = stringResource(R.string.element_search_hint))
-        val body = Modifier.fillMaxWidth().weight(1f)
-        when {
-            list == null || shown == null -> Box(body)
-            list.isEmpty() -> Box(body.padding(16.dp), Alignment.Center) { Text(stringResource(R.string.your_asset_collection_is_empty), color = Am.OnDarkDim, fontSize = 13.sp, textAlign = TextAlign.Center) }
-            shown.isEmpty() -> NoMatches(query, R.string.search_no_assets_or_projects, body)
-            else -> DeskGrid(body) {
-                items(shown, key = { it.id }) { info ->
-                    val thumbnail by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, info.id, info.modified) {
-                        value = withContext(Dispatchers.IO) { info.thumbnail?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() } }
-                    }
-                    val add = { if (!state.addingMedia) scope.launch { state.addingMedia = true; try { state.addElement(store, info.id, link = info.isElement)?.let { app.absentmotion.platform.Toast.makeText(context, it, app.absentmotion.platform.Toast.LENGTH_LONG).show() } } finally { state.addingMedia = false } }; Unit }
-                    DeskTile(state, info.title, {
-                        thumbnail?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) } ?: Icon(ChromeIcons.AssetProject, null, Modifier.size(36.dp), tint = Am.OnDarkDim)
-                    }, add = add)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DeskTemplates(state: EditorState) {
-    val context = LocalContext.current
-    val saved by produceState<List<SavedTemplate>?>(null, app.absentmotion.ui.export.SavedTemplates.revision) { value = withContext(Dispatchers.IO) { TemplateStore(context).list() } }
-    val list = saved ?: return
-    if (list.isEmpty()) Column(Modifier.fillMaxSize().padding(horizontal = 24.dp), Arrangement.spacedBy(8.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-        Icon(ChromeIcons.TemplateTab, null, Modifier.size(40.dp), tint = Am.OnDarkDim)
-        Text(stringResource(R.string.desk_templates_empty), color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
-        Text(stringResource(R.string.desk_templates_empty_hint), color = Am.OnDarkDim, fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(4.dp))
-        Box(
-            Modifier.height(36.dp).clip(RoundedCornerShape(8.dp)).background(Am.Accent).pointerHoverIcon(PointerIcon.Hand).clickable { state.playing = false; state.exportOpen = true }.padding(horizontal = 16.dp),
-            Alignment.Center,
-        ) { Text(stringResource(R.string.desk_templates_export), color = Am.OnAccent, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1) }
-    } else DeskGrid(Modifier.fillMaxSize()) {
-        items(list, key = { it.id }) { t ->
-            val bitmap = rememberFileBitmap(t.thumbnail, t.modified)
-            DeskTile(state, t.title, {
-                bitmap?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } ?: Icon(ChromeIcons.TemplateTab, null, Modifier.size(36.dp), tint = Am.OnDarkDim)
-            }) { EmbedRequest.templateId = t.id }
-        }
-    }
-}

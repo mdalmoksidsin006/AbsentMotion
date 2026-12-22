@@ -135,7 +135,7 @@ class AppSettings(private val context: Context) {
     val quickerWhileMoving: Boolean get() = previewQualityState == null && lighterPreview && app.absentmotion.platform.PlatformFeatures.desktop
 
     var previewQuality: PreviewQuality
-        get() = previewQualityState ?: if (lighterPreview && app.absentmotion.platform.PlatformFeatures.desktop) PreviewQuality.Half else PreviewQuality.Full
+        get() = previewQualityState ?: if (lighterPreview && app.absentmotion.platform.PlatformFeatures.desktop) PreviewQuality.Half else PreviewQuality.Auto
         set(value) { previewQualityState = value; prefs.edit().putString("previewQuality", value.name).apply() }
 
     var defaultLayerDuration: Int
@@ -666,11 +666,14 @@ class AppSettings(private val context: Context) {
 }
 
 enum class PreviewQuality(val divisor: Int, @StringRes val label: Int) {
-    Auto(1, R.string.settings_preview_auto), Full(1, R.string.settings_preview_full), Half(2, R.string.settings_preview_half), Quarter(4, R.string.settings_preview_quarter);
+    Half(2, R.string.settings_preview_half), Quarter(4, R.string.settings_preview_quarter),
+    Eighth(8, R.string.settings_preview_eighth), Auto(1, R.string.settings_preview_auto);
 
     companion object {
-        fun of(stored: String?, draft: Boolean): PreviewQuality = chosen(stored, draft) ?: Full
-        fun chosen(stored: String?, draft: Boolean): PreviewQuality? = entries.firstOrNull { it.name == stored } ?: if (draft) Half else null
+        fun of(stored: String?, draft: Boolean): PreviewQuality = chosen(stored, draft) ?: Auto
+        // "Full" was the old 1/1 option; the closest manual choice now is 1/2 (Auto still settles at 1/1 when idle).
+        fun chosen(stored: String?, draft: Boolean): PreviewQuality? =
+            entries.firstOrNull { it.name == stored } ?: if (stored == "Full") Half else if (draft) Half else null
     }
 }
 

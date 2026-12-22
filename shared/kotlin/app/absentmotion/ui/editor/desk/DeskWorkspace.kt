@@ -14,9 +14,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -30,7 +28,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.isSpecified
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.*
@@ -143,7 +140,7 @@ private fun DeskWorkspaceBody(state: EditorState, onExit: () -> Unit, library: A
     val tour = Tutorial.running && state.projectId == state.settings.tutorialProject
     val tourUsesLibrary = tour && state.settings.tutorialStep in listOf("picture", "text", "sound")
     val modal = settings || state.exportOpen || state.effectBrowserOpen || state.quickEffectsOpen || state.historyOpen || state.cameraOpen || state.tutorialAnimation != null ||
-        state.presetsOpen || state.toolOpen != 0 || state.userTool != null || state.pointsAsk != null || state.easingHint || state.ungroupAsk ||
+        state.pointsAsk != null || state.easingHint || state.ungroupAsk ||
         (state.drawing != null && state.drawing !is PointMode) || state.fullColor != null || state.keypad != null || EmbedRequest.templateId != null
     LaunchedEffect(modal) { if (!modal) focusRequester.requestFocus() }
     val togglePanel: (Boolean) -> Unit = remember {
@@ -217,11 +214,6 @@ private fun DeskWorkspaceBody(state: EditorState, onExit: () -> Unit, library: A
                 }
             }
         }
-        if (state.toolOpen != 0 || state.userTool != null) DeskDialog(null, onDismiss = { state.toolOpen = 0; state.userTool = null }) { app.absentmotion.ui.editor.EditorTools(state, app.absentmotion.ui.editor.LocalEditorScope.current) }
-        app.absentmotion.ui.editor.UserToolPanel(state)
-        app.absentmotion.ui.editor.SplitHost(state)
-        app.absentmotion.ui.editor.SmoothSlowmoHost(state)
-        if (state.presetsOpen) DeskDialog(null, onDismiss = { state.presetsOpen = false }) { PresetScreen(state) }
         if (state.drawing != null && state.drawing !is PointMode) PhoneScreen(Dp.Infinity, onDismiss = { state.stepBack(); focus.clearFocus() }) { DrawingEditor(state) }
         DeskTemplateEmbed(state)
     }

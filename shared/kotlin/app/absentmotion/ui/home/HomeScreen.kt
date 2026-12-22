@@ -11,9 +11,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.geometry.Size
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.horizontalDrag
@@ -31,8 +28,6 @@ import app.absentmotion.export.formatBytes
 import app.absentmotion.platform.BitmapFactory
 import app.absentmotion.platform.LocalContext
 import app.absentmotion.platform.Uri
-import app.absentmotion.platform.rememberLauncherForActivityResult
-import app.absentmotion.platform.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.background
@@ -83,12 +78,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -115,13 +108,9 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -177,9 +166,6 @@ import app.absentmotion.ui.HoldName
 private val Grey get() = Am.HomeDim
 private val FactText get() = Am.HomeDim
 private val MenuScrim get() = Am.MenuScrim
-private val BarHeight = 72.dp
-private val PlusOverhang = 16.dp
-internal fun newProjectIsAsset(page: Int, tab: Int) = page == 0 && tab == 1
 internal fun dateHeader(locale: Locale): DateTimeFormatter =
     if (locale.language == "en") DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH)
     else DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.LONG).withLocale(locale)
@@ -213,17 +199,11 @@ fun HomeScreen(
     var projects by remember { mutableStateOf<List<ProjectInfo>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }
     var version by remember { mutableIntStateOf(0) }
-    var tab by rememberSaveable { mutableIntStateOf(lastTab) }
-    var page by rememberSaveable { mutableIntStateOf(lastPage) }
-    var customizingTools by remember { mutableStateOf(false) }
     var chosen by remember { mutableStateOf<Set<String>>(emptySet()) }
     var deletingMany by remember { mutableStateOf<List<ProjectInfo>?>(null) }
-    LaunchedEffect(page, tab) { chosen = emptySet() }
-    DisposableEffect(Unit) { onDispose { lastTab = tab; lastPage = page } }
     var creating by remember { mutableStateOf(false) }
     var opening by remember { mutableIntStateOf(0) }
-    var initialElement by remember { mutableStateOf(false) }
-    val newProject = { initialElement = newProjectIsAsset(page, tab); opening++; creating = true }
+    val newProject = { opening++; creating = true }
     var duplicating by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf<String?>(null) }
     val query = app.absentmotion.ui.editor.debounced(search.orEmpty())
@@ -246,7 +226,7 @@ fun HomeScreen(
     }
     app.absentmotion.platform.BackHandler(search != null) { search = null }
     LaunchedEffect(version, changes) { projects = withContext(Dispatchers.IO) { store.list(includeDamaged = true) }; projectStamp[0] = store.folderStamp(); loaded = true }
-    val shown = remember(projects, tab, query) { projects.filter { it.isElement == (tab == 1) && matchesSearch(query, it.title) } }
+    val shown = remember(projects, query) { projects.filter { !it.isElement && matchesSearch(query, it.title) } }
     LaunchedEffect(shown) { if (chosen.isNotEmpty()) chosen = chosen.filterTo(LinkedHashSet()) { id -> shown.any { it.id == id } } }
     app.absentmotion.platform.BackHandler(chosen.isNotEmpty()) { chosen = emptySet() }
     fun duplicate(ids: List<String>) {
@@ -264,16 +244,9 @@ fun HomeScreen(
         scope.launch { withContext(Dispatchers.IO) { store.delete(ids, context.getExternalFilesDir(null)?.resolve("ai")) }; version++ }
     }
     val pills = remember { HomeImportPills() }
-    var pickerAssets by rememberSaveable { mutableStateOf(false) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        val assets = pickerAssets
-        if (uris.isNotEmpty()) scope.launch { pills.receive(uris, assets, onHomeImport) }
-    }
     val toReport = imported.filter { it.sections.isNotEmpty() || it.community != null }
     LaunchedEffect(imported) {
         if (imported.isEmpty()) return@LaunchedEffect
-        tab = if (imported.all { it.element }) 1 else 0
-        if (page != 2) page = if (imported.all { it.template }) 1 else 0
         version++
         if (toReport.isEmpty()) onImportShown()
     }
@@ -285,10 +258,10 @@ fun HomeScreen(
         scrimColor = Color.Black.copy(alpha = 0.94f),
         gesturesEnabled = drawer.isOpen,
     ) {
-        Box(Modifier.fillMaxSize().background(Am.HomeBg).toolBackdrop().swipeOpens(page != 3 && !creating && !settingsOpen, rtl) { scope.launch { drawer.open() } }) {
+        Box(Modifier.fillMaxSize().background(Am.HomeBg).toolBackdrop().swipeOpens(!creating && !settingsOpen, rtl) { scope.launch { drawer.open() } }) {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.captionBar))) {
                 val picked = shown.filter { it.id in chosen }
-                if (chosen.isNotEmpty() && page == 0) SelectionBar(
+                if (chosen.isNotEmpty()) SelectionBar(
                     picked.size, picked.size == 1, picked.none { it.damaged },
                     onClose = { chosen = emptySet() },
                     onSelectAll = { chosen = shown.mapTo(LinkedHashSet()) { it.id } },
@@ -296,38 +269,24 @@ fun HomeScreen(
                     onDuplicate = { val ids = picked.map { it.id }; chosen = emptySet(); duplicate(ids) },
                     onSend = { picked.singleOrNull()?.let { chosen = emptySet(); DeviceSend.scan(context, it) } },
                     onDelete = { deletingMany = picked },
-                ) else TopBar(onMenu = { scope.launch { drawer.open() } }, onSettings = { settingsOpen = true }, search, page, { search = it }, settings, onCustomizeTools = { customizingTools = true })
+                ) else TopBar(onMenu = { scope.launch { drawer.open() } }, onSettings = { settingsOpen = true }, search, { search = it }, settings)
                 val fill = Modifier.weight(1f)
-                if (page == 3) CommunityTab(fill, engine, settings::importTheme) { onImportFile(Uri.fromFile(it)) }
-                else if (page == 2) ToolsTab(fill, store, settings, customizingTools, { customizingTools = it }, onImportLink = { onImportLink?.invoke() }) { id -> version++; onOpen(id) }
-                else if (page == 1) TemplatesTab(version + changes, onTemplate, onTemplateProject, fill, query, engine)
-                else if (tab == 2) Column(fill) {
-                    Spacer(Modifier.height(if (wide) 8.dp else 24.dp))
-                    Chips(tab, { tab = it }, wide, onImportLink)
-                    TemplatesTab(version + changes, onTemplate, onTemplateProject, Modifier.weight(1f), query, engine, presetsOnly = true)
-                } else {
-                    val assets = tab == 1
-                    val drop = homeFileDropArea(dropEnabled && !drawer.isOpen && !settingsOpen && !creating && deletingMany == null && toReport.isEmpty()) {
-                        pills.receive(it, assets, onHomeImport)
-                    }
-                    ProjectsPane(
-                        fill.then(drop), shown, loaded, tab, { tab = it }, settings, version + changes, onOpen, onExport, query,
-                        onUpload = { pickerAssets = assets; picker.launch(HomeProjectFileTypes) },
-                        onImportLink = onImportLink,
-                        onDuplicate = { id -> duplicate(listOf(id)) },
-                        onDelete = { id -> delete(setOf(id)) },
-                        onHistory = onHistory,
-                        onCollect = onCollect,
-                        wide = wide,
-                        usedBy = store::linkedBy,
-                        chosen = chosen,
-                        onChosen = { chosen = it },
-                    )
+                val drop = homeFileDropArea(dropEnabled && !drawer.isOpen && !settingsOpen && !creating && deletingMany == null && toReport.isEmpty()) {
+                    pills.receive(it, false, onHomeImport)
                 }
-                Spacer(Modifier.height(if (HomeChrome.systemBar) navInset + 72.dp else BarHeight + navInset))
+                ProjectsPane(
+                    fill.then(drop), shown, loaded, settings, version + changes, onOpen, onExport, query,
+                    onDuplicate = { id -> duplicate(listOf(id)) },
+                    onDelete = { id -> delete(setOf(id)) },
+                    onHistory = onHistory,
+                    onCollect = onCollect,
+                    wide = wide,
+                    chosen = chosen,
+                    onChosen = { chosen = it },
+                )
+                Spacer(Modifier.height(navInset + 88.dp))
             }
-            val goPage = { it: Int -> page = it; if (it >= 2) search = null; if (it != 2) customizingTools = false }
-            val covered = settingsOpen || creating || drawer.isOpen || drawer.targetValue == DrawerValue.Open || chosen.isNotEmpty() || deletingMany != null || toReport.isNotEmpty() || customizingTools
+            val covered = settingsOpen || creating || drawer.isOpen || drawer.targetValue == DrawerValue.Open || chosen.isNotEmpty() || deletingMany != null || toReport.isNotEmpty()
             DisposableEffect(covered) { HomeChrome.covered = covered; onDispose { HomeChrome.covered = false } }
             LaunchedEffect(HomeChrome.newAsked) { if (HomeChrome.newAsked) { HomeChrome.newAsked = false; newProject() } }
             LaunchedEffect(HomeChrome.settingsAsked) {
@@ -337,18 +296,13 @@ fun HomeScreen(
                     settingsOpen = true
                 }
             }
-            if (HomeChrome.systemBar) {
-                LaunchedEffect(HomeChrome.page) { HomeChrome.page.takeIf { it >= 0 && it != page }?.let(goPage) }
-                LaunchedEffect(page) { HomeChrome.onPage?.invoke(page) }
-            } else BottomBar(onNew = newProject, page, goPage, Modifier.align(Alignment.BottomCenter), navInset, wide, settings.vibration)
-            HomeImportPillHost(pills, Modifier.align(Alignment.BottomCenter).padding(bottom = if (HomeChrome.systemBar) navInset + 80.dp else BarHeight + PlusOverhang + navInset + 8.dp))
+            if (!HomeChrome.systemBar) PlusButton(onNew = newProject, Modifier.align(Alignment.BottomCenter).padding(bottom = navInset + 16.dp))
+            HomeImportPillHost(pills, Modifier.align(Alignment.BottomCenter).padding(bottom = navInset + 88.dp))
             deletingMany?.let { targets ->
-                val elements = targets.all { it.isElement }
-                val users by produceState(emptyList<String>(), targets) { value = withContext(Dispatchers.IO) { store.linkedBy(targets.filter { it.isElement }.map { it.id }).toList() } }
                 AppDialog(
                     onDismissRequest = { deletingMany = null },
-                    title = { Text(pluralStringResource(if (elements) R.plurals.home_delete_assets_title else R.plurals.home_delete_projects_title, targets.size, targets.size), color = Am.Navy) },
-                    text = if (users.isEmpty()) null else { { Text(stringResource(R.string.home_delete_asset_used, users.take(6).joinToString(", ") + if (users.size > 6) ", …" else ""), color = Am.Navy) } },
+                    title = { Text(pluralStringResource(R.plurals.home_delete_projects_title, targets.size, targets.size), color = Am.Navy) },
+                    text = null,
                     dismissButton = { DialogPill(stringResource(R.string.cancel), primary = false) { deletingMany = null } },
                     confirmButton = { DialogPill(stringResource(R.string.delete)) { deletingMany = null; chosen = emptySet(); delete(targets.mapTo(HashSet()) { it.id }) } },
                     containerColor = Am.Card,
@@ -357,7 +311,7 @@ fun HomeScreen(
             if (toReport.isNotEmpty()) ImportDialog(toReport, onDismiss = onImportShown, onOpen = { onImportShown(); toReport.first().let { if (it.template) onTemplate(it.id) else onOpen(it.id) } })
             Presence(creating) {
                 NewProjectSheet(
-                    store, settings, projects.map { it.title }, initialElement, opening, onClose = { creating = false },
+                    store, settings, projects.map { it.title }, false, opening, onClose = { creating = false },
                     onOpen = { id -> lastScroll.fill(0); version++; onOpen(id) },
                 )
             }
@@ -392,8 +346,6 @@ internal fun Modifier.swipeOpens(enabled: Boolean, rtl: Boolean, anywhere: Boole
     }
 }
 
-private var lastTab = 0
-private var lastPage = 0
 
 object HomeChrome {
     var systemBar by mutableStateOf(false)
@@ -409,7 +361,7 @@ private val lastScroll = intArrayOf(0, 0)
 private const val SearchAnimMs = 200
 
 @Composable
-private fun TopBar(onMenu: () -> Unit, onSettings: () -> Unit, search: String?, page: Int, onSearch: (String?) -> Unit, settings: AppSettings, onCustomizeTools: () -> Unit) {
+private fun TopBar(onMenu: () -> Unit, onSettings: () -> Unit, search: String?, onSearch: (String?) -> Unit, settings: AppSettings) {
     val searching = search != null
     var shownText by remember { mutableStateOf(search.orEmpty()) }
     if (search != null) shownText = search
@@ -440,7 +392,7 @@ private fun TopBar(onMenu: () -> Unit, onSettings: () -> Unit, search: String?, 
             enter = fadeIn(fade),
             exit = fadeOut(fade),
         ) {
-            Text("AbsentMotion", color = Am.Navy, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+            Text("HighXSin", color = Am.Navy, fontSize = 22.sp, fontWeight = FontWeight.Medium)
         }
         AnimatedVisibility(
             !searching,
@@ -460,11 +412,10 @@ private fun TopBar(onMenu: () -> Unit, onSettings: () -> Unit, search: String?, 
                 exit = shrinkHorizontally(size, shrinkTowards = Alignment.End) + fadeOut(fade),
             ) {
                 val ready = transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible
-                HomeSearchField(shownText, page == 1, { if (searching) onSearch(it) }, Modifier.fillMaxWidth(), autoFocus = ready)
+                HomeSearchField(shownText, { if (searching) onSearch(it) }, Modifier.fillMaxWidth(), autoFocus = ready)
             }
         }
-        if (page < 2) SearchButton(search, onSearch, Modifier.align(Alignment.CenterEnd))
-        else if (page == 2) ToolsCustomizeButton(onCustomizeTools, Modifier.align(Alignment.CenterEnd))
+        SearchButton(search, onSearch, Modifier.align(Alignment.CenterEnd))
     }
 }
 
@@ -497,9 +448,9 @@ private fun BarButton(icon: ImageVector, label: String, modifier: Modifier = Mod
 }
 
 @Composable
-internal fun HomeSearchField(search: String, templates: Boolean, onSearch: (String?) -> Unit, modifier: Modifier, autoFocus: Boolean = true) = SearchField(
+internal fun HomeSearchField(search: String, onSearch: (String?) -> Unit, modifier: Modifier, autoFocus: Boolean = true) = SearchField(
     search, { onSearch(it) }, modifier.height(40.dp),
-    hint = stringResource(if (templates) R.string.home_search_templates_hint else R.string.home_search_hint), background = Am.Card, content = Am.Navy, faint = Am.HomeDim, autoFocus = autoFocus,
+    hint = stringResource(R.string.home_search_hint), background = Am.Card, content = Am.Navy, faint = Am.HomeDim, autoFocus = autoFocus,
 )
 
 @Composable
@@ -521,21 +472,16 @@ private fun ProjectsPane(
     modifier: Modifier,
     shown: List<ProjectInfo>,
     loaded: Boolean,
-    tab: Int,
-    onTab: (Int) -> Unit,
     settings: AppSettings,
     version: Int,
     onOpen: (String) -> Unit,
     onExport: (String) -> Unit,
     query: String,
-    onUpload: () -> Unit,
-    onImportLink: (() -> Unit)?,
     onDuplicate: (String) -> Unit,
     onDelete: (String) -> Unit,
     onHistory: (ProjectInfo) -> Unit,
     onCollect: (String) -> Unit,
     wide: Boolean = false,
-    usedBy: (String) -> List<String> = { emptyList() },
     chosen: Set<String> = emptySet(),
     onChosen: (Set<String>) -> Unit = {},
 ) {
@@ -586,14 +532,10 @@ private fun ProjectsPane(
     Box(modifier.fillMaxWidth().onGloballyPositioned { origin = it.positionInRoot() }) {
         Column(Modifier.fillMaxSize()) {
             Spacer(Modifier.height(if (wide) 8.dp else 24.dp))
-            Chips(tab, onTab, wide, onImportLink)
             if (shown.isNotEmpty()) {
                 Spacer(Modifier.height(13.dp))
-                ListHeader(if (tab == 0) stringResource(R.string.home_your_projects) else null, byName) { settings.sortBy = if (it) "name" else "date" }
+                ListHeader(stringResource(R.string.home_your_projects), byName) { settings.sortBy = if (it) "name" else "date" }
             }
-            if (settings.xmlUpload || (tab == 0 && onImportLink != null)) HomeImportRow(
-                tab == 1, onUpload.takeIf { settings.xmlUpload }, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).then(if (wide) WideCard else Modifier), onImportLink,
-            )
             if (shown.isNotEmpty()) {
                 if (wide) ProjectGrid(rows, gridState, card) else LazyColumn(
                     Modifier.fillMaxSize().scrollShade(listState.canScrollBackward, listState.canScrollForward, depth = 36.dp, color = Am.HomeBg), listState,
@@ -608,8 +550,8 @@ private fun ProjectsPane(
                 }
             }
         }
-        if (loaded && shown.isEmpty() && query.isNotBlank()) NoMatches(query, if (tab == 1) R.string.search_no_assets else R.string.search_no_projects, Modifier.fillMaxWidth().padding(top = 120.dp), Am.Navy, 17.sp)
-        else if (loaded && shown.isEmpty()) EmptyState(element = tab == 1)
+        if (loaded && shown.isEmpty() && query.isNotBlank()) NoMatches(query, R.string.search_no_projects, Modifier.fillMaxWidth().padding(top = 120.dp), Am.Navy, 17.sp)
+        else if (loaded && shown.isEmpty()) EmptyState()
         menu?.let { open ->
             Box(
                 Modifier.fillMaxSize().enterFade()
@@ -626,11 +568,10 @@ private fun ProjectsPane(
         }
     }
     deleting?.let { target ->
-        val users by produceState(emptyList<String>(), target.id) { if (target.isElement) value = withContext(Dispatchers.IO) { usedBy(target.id) } }
         AppDialog(
             onDismissRequest = { deleting = null },
-            title = { Text(stringResource(if (target.isElement) R.string.home_delete_asset_title else R.string.home_delete_project_title), color = Am.Navy) },
-            text = if (users.isEmpty()) null else { { Text(stringResource(R.string.home_delete_asset_used, users.take(6).joinToString(", ") + if (users.size > 6) ", …" else ""), color = Am.Navy) } },
+            title = { Text(stringResource(R.string.home_delete_project_title), color = Am.Navy) },
+            text = null,
             dismissButton = { DialogPill(stringResource(R.string.cancel), primary = false) { deleting = null } },
             confirmButton = { DialogPill(stringResource(R.string.delete)) { deleting = null; onDelete(target.id) } },
             containerColor = Am.Card,
@@ -732,19 +673,6 @@ internal fun listRows(list: List<ProjectInfo>, byName: Boolean, dates: DateTimeF
             .groupBy { Instant.ofEpochMilli(it.modified).atZone(ZoneId.systemDefault()).format(dates) }
             .flatMap { (date, items) -> listOf<ListRow>(ListRow.Date(date)) + items.map { ListRow.Card(it) } }
     }
-
-@Composable
-private fun Chips(tab: Int, onTab: (Int) -> Unit, crisp: Boolean, onImportLink: (() -> Unit)?) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(if (crisp) 8.dp else 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Chip(stringResource(R.string.home_tab_projects), tab == 0, crisp) { onTab(0) }
-        Chip(stringResource(R.string.home_tab_assets), tab == 1, crisp) { onTab(1) }
-        Chip(stringResource(R.string.presets), tab == 2, crisp) { onTab(2) }
-    }
-}
 
 @Composable
 private fun ListHeader(title: String?, byName: Boolean, onSort: (Boolean) -> Unit) {
@@ -976,159 +904,31 @@ internal fun Modifier.checkerboard(cell: Dp): Modifier = drawWithCache {
 }
 
 @Composable
-private fun EmptyState(element: Boolean) {
-    if (!element) {
-        Box(Modifier.fillMaxSize().enterFade().padding(top = 190.dp, bottom = 16.dp), contentAlignment = Alignment.Center) {
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                EmptyProjectsArt()
-                Spacer(Modifier.height(18.dp))
-                Text(stringResource(R.string.home_empty_projects), color = Am.Navy, fontSize = 24.sp, lineHeight = 31.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                Text(stringResource(R.string.home_empty_projects_body), Modifier.padding(top = 6.dp).widthIn(max = 320.dp), color = Am.HomeMid, fontSize = 16.sp, lineHeight = 22.sp, textAlign = TextAlign.Center)
-                Spacer(Modifier.height(22.dp))
-                BigButton(stringResource(R.string.home_create_project), Modifier.widthIn(min = 220.dp), icon = HomeIcons.Plus) { HomeChrome.newAsked = true }
-            }
-        }
-        return
-    }
-    Box(Modifier.fillMaxSize().enterFade()) {
-        Column(Modifier.fillMaxWidth().padding(top = 243.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                stringResource(if (element) R.string.home_empty_assets else R.string.home_empty_projects),
-                color = Am.Navy, fontSize = 24.sp, lineHeight = 33.sp, fontWeight = FontWeight.Bold,
-            )
-            if (element) {
-                Spacer(Modifier.height(8.dp))
-                Text(promptText(), color = Am.Navy, fontSize = 17.sp, lineHeight = 22.sp, textAlign = TextAlign.Center)
-            }
-        }
-        Icon(HomeIcons.ArrowDown, null, Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp).size(56.dp), tint = Am.HomeInk)
-    }
-}
-
-@Composable
-private fun promptText(): AnnotatedString {
-    val first = stringResource(R.string.home_asset_prompt_first)
-    val bold = stringResource(R.string.home_asset_prompt_bold)
-    return buildAnnotatedString {
-        append(first + "\n")
-        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(bold) }
-    }
-}
-
-internal object BarSlide {
-    fun tab(x: Float, width: Float, gap: Float, tools: Boolean, rtl: Boolean): Int? {
-        val side = (width - gap) / 2f
-        if (side <= 0f) return null
-        val at = (if (rtl) width - x else x).coerceIn(0f, width)
-        return when {
-            at < side / 2f -> 0
-            at < side -> 3
-            at <= side + gap -> null
-            at < side + gap + side / 2f -> 1
-            tools -> 2
-            else -> null
-        }
-    }
-}
-
-@Composable
-private fun BottomBar(onNew: () -> Unit, page: Int, onPage: (Int) -> Unit, modifier: Modifier, navInset: Dp, wide: Boolean, vibrate: Boolean) {
-    val haptics = LocalHapticFeedback.current
-    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == LayoutDirection.Rtl
-    val gap = with(LocalDensity.current) { 56.dp.toPx() }
-    val tools = app.absentmotion.platform.PlatformFeatures.tools
-    var held by remember { mutableStateOf(false) }
-    val current by androidx.compose.runtime.rememberUpdatedState(page)
-    val go by androidx.compose.runtime.rememberUpdatedState(onPage)
-    val buzz by androidx.compose.runtime.rememberUpdatedState(vibrate)
-    Box(modifier.fillMaxWidth().height(BarHeight + PlusOverhang + navInset)) {
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(BarHeight + navInset).shadow(8.dp).background(Am.Card))
-        Row(
-            Modifier.align(Alignment.BottomCenter).then(if (wide) Modifier.widthIn(max = 600.dp) else Modifier).fillMaxWidth().height(BarHeight + navInset)
-                .pointerInput(rtl, gap, tools) {
-                    awaitEachGesture {
-                        val initial = androidx.compose.ui.input.pointer.PointerEventPass.Initial
-                        val down = awaitFirstDown(requireUnconsumed = false, pass = initial)
-                        val early = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-                            var done = false
-                            while (!done) {
-                                val change = awaitPointerEvent(initial).changes.firstOrNull { it.id == down.id }
-                                done = change == null || !change.pressed || (change.position - down.position).getDistance() > viewConfiguration.touchSlop
-                            }
-                        }
-                        if (early != null) return@awaitEachGesture
-                        var at = current
-                        fun slide(x: Float): Boolean {
-                            val next = BarSlide.tab(x, size.width.toFloat(), gap, tools, rtl) ?: return false
-                            if (next == at) return false
-                            at = next
-                            go(next)
-                            return true
-                        }
-                        held = true
-                        if (buzz) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        slide(down.position.x)
-                        try {
-                            while (true) {
-                                val change = awaitPointerEvent(initial).changes.firstOrNull { it.id == down.id } ?: break
-                                change.consume()
-                                if (!change.pressed) break
-                                if (slide(change.position.x) && buzz) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            }
-                        } finally { held = false }
-                    }
-                }.padding(top = 12.dp),
+private fun EmptyState() {
+    Box(Modifier.fillMaxSize().enterFade().padding(top = 190.dp, bottom = 16.dp), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
-                BarItem(stringResource(R.string.home_tab_projects), if (page == 0) HomeIcons.ProjectsTab else HomeIcons.ProjectsTabOff, held && page == 0) { onPage(0) }
-            }
-            Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
-                BarItem(stringResource(R.string.home_tab_community), if (page == 3) HomeIcons.CommunityTabOn else HomeIcons.CommunityTab, held && page == 3) { onPage(3) }
-            }
-            Spacer(Modifier.width(56.dp))
-            Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
-                BarItem(stringResource(R.string.home_tab_templates), if (page == 1) HomeIcons.TemplatesTabOn else HomeIcons.TemplatesTab, held && page == 1) { onPage(1) }
-            }
-            Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
-                if (tools) BarItem(stringResource(R.string.home_tab_tools), if (page == 2) HomeIcons.ToolsTabOn else HomeIcons.ToolsTab, held && page == 2) { onPage(2) }
-            }
-        }
-        val press = remember { MutableInteractionSource() }
-        Box(
-            Modifier.align(Alignment.TopCenter).size(56.dp).pressScale(press)
-                .shadow(14.dp, CircleShape, ambientColor = Am.Accent, spotColor = Am.Accent)
-                .background(Am.Accent, CircleShape).clickable(interactionSource = press, indication = null, onClick = onNew),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(HomeIcons.Plus, stringResource(R.string.home_new_project), Modifier.size(24.dp), tint = Am.OnAccent)
-            HoldName(stringResource(R.string.home_new_project))
+            EmptyProjectsArt()
+            Spacer(Modifier.height(18.dp))
+            Text(stringResource(R.string.home_empty_projects), color = Am.Navy, fontSize = 24.sp, lineHeight = 31.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.home_empty_projects_body), Modifier.padding(top = 6.dp).widthIn(max = 320.dp), color = Am.HomeMid, fontSize = 16.sp, lineHeight = 22.sp, textAlign = TextAlign.Center)
         }
     }
 }
 
 @Composable
-private fun BarItem(label: String, icon: ImageVector, lit: Boolean, onClick: () -> Unit) {
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val glow by androidx.compose.animation.core.animateFloatAsState(if (pressed || lit) 1f else 0f, androidx.compose.animation.core.tween(140), label = "bar")
-    val ink = Am.Navy
-    Column(
-        Modifier.widthIn(min = 78.dp).heightIn(min = 48.dp).drawBehind {
-            if (glow > 0f) {
-                val w = 64.dp.toPx()
-                val h = 32.dp.toPx()
-                drawRoundRect(ink, Offset((size.width - w) / 2f, 12.dp.toPx() - h / 2f), Size(w, h), CornerRadius(h / 2f), alpha = 0.1f * glow)
-            }
-        }.clickable(interactionSource = source, indication = null, onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
+private fun PlusButton(onNew: () -> Unit, modifier: Modifier) {
+    val press = remember { MutableInteractionSource() }
+    Box(
+        modifier.size(56.dp).pressScale(press)
+            .shadow(14.dp, CircleShape, ambientColor = Am.Accent, spotColor = Am.Accent)
+            .background(Am.Accent, CircleShape).clickable(interactionSource = press, indication = null, onClick = onNew),
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, null, Modifier.size(24.dp).graphicsLayer { val s = 1f - 0.1f * glow; scaleX = s; scaleY = s }, tint = Am.Navy)
-        Spacer(Modifier.height(8.dp))
-        Text(label, Modifier.padding(horizontal = 2.dp), color = Am.Navy, fontWeight = FontWeight.Medium, maxLines = 1, style = androidx.compose.ui.text.TextStyle(lineHeight = 16.sp, fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily),
-            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(9.sp, 12.sp))
+        Icon(HomeIcons.Plus, stringResource(R.string.home_new_project), Modifier.size(24.dp), tint = Am.OnAccent)
+        HoldName(stringResource(R.string.home_new_project))
     }
 }
 

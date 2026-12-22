@@ -99,9 +99,8 @@ internal fun DeskNewProject(
         }
     }
     DeskModal(onClose, onEnter = create) {
-        DeskDialogHeader(stringResource(if (form.element) R.string.desk_new_asset else R.string.home_new_project), onClose)
+        DeskDialogHeader(stringResource(R.string.home_new_project), onClose)
         Column(Modifier.weight(1f).fillMaxWidth().deskVerticalScroll(color = Am.Navy).padding(horizontal = 24.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            TypeToggle(form)
             NameRow(form)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.desk_aspect_ratio), color = Am.HomeMid, fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -126,10 +125,10 @@ internal fun DeskNewProject(
             FormRow(stringResource(R.string.newproject_frame_rate), null) {
                 DeskDropdown("${form.fps} fps", FrameRates, { "$it fps" }, form.fps, { form.fps = it }, Modifier.fillMaxWidth())
             }
-            val shown = if (form.element) Backgrounds.last() else Backgrounds.firstOrNull { it.argb == form.background } ?: Backgrounds.last()
+            val shown = Backgrounds.firstOrNull { it.argb == form.background } ?: Backgrounds.last()
             FormRow(stringResource(R.string.newproject_background), null) {
                 DeskDropdown(
-                    stringResource(shown.name), Backgrounds, { stringResource(it.name) }, shown, { form.background = it.argb }, Modifier.fillMaxWidth(), enabled = !form.element,
+                    stringResource(shown.name), Backgrounds, { stringResource(it.name) }, shown, { form.background = it.argb }, Modifier.fillMaxWidth(), enabled = true,
                     leading = { item -> Swatch(item?.argb ?: shown.argb) },
                 )
             }
@@ -137,29 +136,9 @@ internal fun DeskNewProject(
         DeskDivider()
         Row(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(10.dp, Alignment.End)) {
             DeskButton(stringResource(R.string.cancel), onClose, minWidth = 96.dp, height = 38.dp)
-            DeskButton(stringResource(if (form.element) R.string.desk_create_asset else R.string.desk_create_project), create, primary = true, minWidth = 140.dp, height = 38.dp, enabled = !creating)
+            DeskButton(stringResource(R.string.desk_create_project), create, primary = true, minWidth = 140.dp, height = 38.dp, enabled = !creating)
         }
     }
-}
-
-@Composable
-private fun TypeToggle(form: Form) {
-    val shape = RoundedCornerShape(10.dp)
-    Row(Modifier.fillMaxWidth().height(40.dp).background(Am.HomeBg, shape).border(1.dp, Am.HomeLine, shape).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Segment(titleCase(stringResource(R.string.newproject_segment_project)), !form.element, Modifier.weight(1f)) { form.switchType(false) }
-        Segment(titleCase(stringResource(R.string.newproject_segment_asset)), form.element, Modifier.weight(1f)) { form.switchType(true) }
-    }
-}
-
-private fun titleCase(text: String) = text.lowercase().replaceFirstChar { it.titlecase() }
-
-@Composable
-private fun Segment(text: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(8.dp)
-    Box(
-        modifier.height(34.dp).clip(shape).background(if (selected) Am.Navy else Color.Transparent).then(if (selected) Modifier else Modifier.deskPress(8.dp)).clickable(onClick = onClick),
-        Alignment.Center,
-    ) { Text(text, color = if (selected) Am.OnNavy else Am.Navy, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
 }
 
 @Composable

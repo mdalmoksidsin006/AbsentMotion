@@ -63,7 +63,7 @@ private const val PreviewSide = 720
 @Composable
 internal fun DeskExportPreview(kind: ExportKind, uris: List<Uri>, large: Boolean = false, onTap: (() -> Unit)? = null, window: IntRange? = null) {
     var full by remember { mutableStateOf(false) }
-    val viewable = kind != ExportKind.Package && kind != ExportKind.Xml && kind != ExportKind.Audio
+    val viewable = kind != ExportKind.Audio
     val open = if (!viewable || large || window != null) null else onTap ?: { full = true }
     var menuAt by remember { mutableStateOf<IntOffset?>(null) }
     Box(
@@ -72,10 +72,8 @@ internal fun DeskExportPreview(kind: ExportKind, uris: List<Uri>, large: Boolean
     ) {
         when (kind) {
             ExportKind.Video -> MoviePreview(uris.first(), !full, window)
-            ExportKind.Gif -> uris.firstOrNull()?.toFile()?.let { GifPreview(it, !full) }
-            ExportKind.Frame, ExportKind.FrameAs -> PicturePreview(uris.first())
-            ExportKind.Sequence -> SequencePreview(uris)
-            ExportKind.Package, ExportKind.Xml, ExportKind.Audio -> FilePreview(uris.first())
+            ExportKind.Frame -> PicturePreview(uris.first())
+            ExportKind.Audio -> FilePreview(uris.first())
         }
         menuAt?.let { at ->
             DeskPopupMenu(AtPosition(at), { menuAt = null }, 160.dp) {
@@ -103,25 +101,6 @@ private fun PicturePreview(uri: Uri) {
         value = withContext(Dispatchers.IO) { runCatching { org.jetbrains.skia.Image.makeFromEncoded(uri.toFile()!!.readBytes()).toComposeImageBitmap() }.getOrNull() }
     }
     Box(Modifier.fillMaxSize()) { picture?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) } }
-}
-
-@Composable
-private fun SequencePreview(uris: List<Uri>) {
-    if (uris.isEmpty()) return
-    var index by remember(uris) { mutableIntStateOf(0) }
-    val at = index.coerceIn(0, uris.lastIndex)
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxWidth()) { PicturePreview(uris[at]) }
-        Row(Modifier.fillMaxWidth().height(62.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(62.dp).clickable(enabled = at > 0) { index = at - 1 }, contentAlignment = Alignment.Center) {
-                Icon(ExportIcons.Prev, stringResource(R.string.export_previous), tint = Am.OnScrim.copy(alpha = if (index > 0) 1f else 0.4f))
-            }
-            Text("${index + 1} / ${uris.size}", Modifier.weight(1f), color = Am.OnScrim, fontSize = 13.sp, textAlign = TextAlign.Center)
-            Box(Modifier.size(62.dp).clickable(enabled = index < uris.size - 1) { index++ }, contentAlignment = Alignment.Center) {
-                Icon(ExportIcons.Next, stringResource(R.string.export_next), tint = Am.OnScrim.copy(alpha = if (index < uris.size - 1) 1f else 0.4f))
-            }
-        }
-    }
 }
 
 @Composable

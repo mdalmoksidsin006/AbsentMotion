@@ -39,8 +39,6 @@
 <p><strong>视频反馈</strong>（位于重复中）会让图层不断地在自身内部重新绘制，就像摄像机对着自己的屏幕拍摄一样。<strong>缩放</strong>、<strong>旋转</strong> 和 <strong>偏移</strong> 用于设置每一步；开启 <strong>使用图层变换</strong> 后，移动、缩放或转动图层都会控制这条“隧道”的走向。<strong>淡化</strong> 和 <strong>色相偏移</strong> 会改变每个副本，<strong>延迟</strong> 则会让内部副本比图层的动画晚一会儿再跟随。</p>
 <h3 id="copy-background">复制背景</h3>
 <p><strong>复制背景</strong>（位于其他中）会将图层变为调整图层。它会复制该图层下方绘制的所有内容，你在其后添加的特效会作用于这份副本，因此一组特效就能同时改变其下方的所有图层。请将该图层放在你希望改变的图层之上。<strong>蒙版至图层</strong> 会将改变限制在图层自身的形状之内，<strong>混合</strong> 会恢复图层自身的填充，<strong>特效超出边界</strong> 则允许后续特效将副本延伸到图层边缘之外。它以前叫作“调整图层”，搜索“调整图层”仍然能找到它。使用了它的项目会继续正常工作。</p>
-<h3 id="ascii">ASCII</h3>
-<p><strong>ASCII</strong>（位于绘制与边缘中）会将任何图层变为由字母和符号组成的文字艺术。<strong>大小</strong> 以图层为单位进行测量，因此字符会随图层一起移动、转动和缩放。选择 <strong>字符</strong>（或输入你自己的字符），保留图片的颜色或使用单一颜色，并可添加 <strong>边缘线</strong> 以生成轮廓。参见<a href="effects/ascii.html">ASCII</a>。</p>
 <h3 id="repeat-delay-and-random-per-copy">重复：每个副本的延迟和随机</h3>
 <p><strong>线性重复</strong>、<strong>径向重复</strong>、<strong>网格重复</strong> 和 <strong>沿路径重复</strong> 各有五个设置，可使每个副本各不相同：</p>
 <ul><li><strong>每个副本的延迟</strong>（-60 到 60 秒）会让每个副本的动画比前一个副本晚播放这么多，使运动在副本之间依次传递。负值则会让它们更早播放。仅当图层设置了动画（例如使用关键帧或移动/变换特效）时才会显示此项。</li><li><strong>随机位置</strong>、<strong>随机旋转</strong>、<strong>随机缩放</strong> 和 <strong>随机不透明度</strong> 会让每个副本随机地移动、旋转、缩放和淡化，幅度不超过你设置的值。<strong>种子</strong> 可以选择另一种随机图案。</li></ul>

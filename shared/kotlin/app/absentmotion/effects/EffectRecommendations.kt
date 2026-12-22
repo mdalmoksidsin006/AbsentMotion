@@ -85,8 +85,6 @@ private val RecommendationRules = listOf(
     RecommendationRule("directionalblur", FootageAndGroups + EffectTargetKind.Shape, needsMotion = true, alongside = MotionEffects),
     RecommendationRule("chromakey", PhotoAndVideo, needs = { it.look.screen != null }, boost = { 10 }),
     RecommendationRule("beatshake", FootageAndGroups + Artwork, family = "beat", needs = { it.beats }, boost = { 7 }),
-    RecommendationRule("beatzoom", FootageAndGroups, family = "beat", needs = { it.beats }, boost = { 6 }),
-    RecommendationRule("beatflash", PhotoAndVideo, family = "beat", needs = { it.beats }, boost = { 5 }),
     RecommendationRule("dropshadow", setOf(EffectTargetKind.Photo), needs = { it.look.cutout }, boost = { 6 }),
     RecommendationRule("textshake", setOf(EffectTargetKind.Text), family = "shake", needs = { it.short || it.beats }, boost = { 5 }),
     RecommendationRule("autoshake", FootageAndGroups + Artwork, family = "shake", needs = { it.short }, boost = { 4 }),
@@ -106,7 +104,6 @@ private val RecommendationRules = listOf(
     RecommendationRule("pulsesize", Artwork),
     RecommendationRule("oscillate", setOf(EffectTargetKind.Shape, EffectTargetKind.Group)),
     RecommendationRule("swing", setOf(EffectTargetKind.Shape, EffectTargetKind.Group)),
-    RecommendationRule("blur", setOf(EffectTargetKind.Group)),
     RecommendationRule("tiles", setOf(EffectTargetKind.Shape), alongside = setOf("absent.directionalblur")),
     RecommendationRule("solid", setOf(EffectTargetKind.Shape)),
 )

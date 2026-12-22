@@ -240,6 +240,8 @@ internal class SmartStroke(
     }
 }
 
+internal fun XmlNode.holdsLayer(id: Long): Boolean = children.any { it.name in Scene.LAYER_TAGS && it["id"]?.toLongOrNull() == id || it.holdsLayer(id) }
+
 internal fun XmlNode.aloneWith(id: Long): XmlNode = copy(attrs = attrs + ("bgcolor" to "#00000000"), children = children.map { it.keptFor(id) })
 
 private fun XmlNode.keptFor(id: Long): XmlNode = when {

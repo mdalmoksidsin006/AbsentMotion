@@ -16,7 +16,7 @@ import app.absentmotion.ui.adaptive.deskLayout
 
 object DeskKeys {
     internal fun modal(state: EditorState): Boolean =
-        DeskShortcuts.blocked(state) || state.captionsOpen || state.recordOpen || state.enhanceCompare != null || !deskLayout && state.addOpen
+        DeskShortcuts.blocked(state) || state.recordOpen || !deskLayout && state.addOpen
 
     fun handle(state: EditorState, event: KeyEvent, close: () -> Unit): Boolean {
         if (!deskLayout && !Peripherals.keyboard) return false

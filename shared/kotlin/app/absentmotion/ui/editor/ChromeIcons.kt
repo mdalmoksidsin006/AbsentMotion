@@ -128,6 +128,7 @@ internal object ChromeIcons {
     val CloseThick = icon("CloseThick", stroke = "M17.4 6.6L6.6 17.4M6.6 6.6L17.4 17.4", width = 2.2f)
 
     val NullObject = icon("NullObject", stroke = "M2 12A10 10 0 1 0 22 12A10 10 0 1 0 2 12ZM22 12L18 12M6 12L2 12M12 6L12 2M12 22L12 18")
+    val Adjustment = icon("Adjustment", stroke = "M12 3A9 9 0 1 0 12 21A9 9 0 1 0 12 3ZM12 3L12 21", fill = "M12 3A9 9 0 0 1 12 21Z")
     val AssetProject = icon("AssetProject", stroke = "M6 14L7.5 11.1A2 2 0 0 1 9.24 10L20 10A2 2 0 0 1 21.94 12.5L20.4 18.5A2 2 0 0 1 18.45 20L4 20A2 2 0 0 1 2 18L2 5A2 2 0 0 1 4 3" +
             "L7.9 3A2 2 0 0 1 9.59 3.9L10.4 5.1A2 2 0 0 0 12.07 6L18 6A2 2 0 0 1 20 8L20 10")
     val ImportSvg = icon("ImportSvg", stroke = "M17.055 4.533A24 24 0 0 0 6.945 4.533M19.467 17.055A24 24 0 0 0 19.467 6.945M4.533 6.945A24 24 0 0 0 4.533 17.055M6.945 19.467" +

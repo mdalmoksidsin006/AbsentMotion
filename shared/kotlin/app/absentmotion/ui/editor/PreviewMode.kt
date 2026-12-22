@@ -58,17 +58,16 @@ internal fun PreviewModePanel(state: EditorState, modifier: Modifier = Modifier)
     val hasCamera = remember(state.scene) { state.scene.layers.any { it.kind == "camera" } }
     val cameraToggle = state.cameraMode || hasCamera
     BoxWithConstraints(modifier.width(55.dp).fillMaxHeight().background(Am.TopBar).pointerInput(Unit) {}) {
-    val tight = maxHeight < 127.dp + 36.dp * 8
+    val tight = maxHeight < 127.dp + 36.dp * 7
     Column(Modifier.fillMaxSize().then(if (tight) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
         val cell = if (tight) Modifier.height(36.dp) else Modifier.weight(1f)
         ModeCell(cell, true, { state.pixelMode = !state.pixelMode }, stringResource(R.string.a11y_pixel_preview)) { PixelIcon(state.pixelMode) }
-        ModeCell(cell, true, { state.gridMode = !state.gridMode }, stringResource(R.string.camera_grid)) { GridIcon(state.gridMode) }
         val solo = selected || state.soloMode != 0
         ModeCell(cell, solo, { state.soloMode = (state.soloMode + 1) % 3 }, stringResource(R.string.a11y_solo)) { SoloIcon(state.soloMode, solo) }
         ModeCell(cell, cameraToggle, { state.cameraMode = !state.cameraMode }, stringResource(R.string.camerapanel_tab_camera_view)) { CameraIcon(state.cameraMode, cameraToggle) }
         val quality = state.settings.previewQuality
         ModeCell(cell, true, { state.settings.previewQuality = PreviewQuality.entries[(quality.ordinal + 1) % PreviewQuality.entries.size] }) {
-            Text(stringResource(quality.label), color = if (quality == PreviewQuality.Full) Color.White else Am.Accent, fontSize = deskSp(10f), maxLines = 1)
+            Text(stringResource(quality.label), color = if (quality == PreviewQuality.Auto) Color.White else Am.Accent, fontSize = deskSp(10f), maxLines = 1)
         }
         val proxies = state.settings.useProxies
         ModeCell(cell, true, { state.settings.useProxies = !proxies }, stringResource(R.string.preview_use_proxies)) {
@@ -120,7 +119,6 @@ private fun DrawScope.units(width: Float, block: DrawScope.() -> Unit) = scale(s
 
 private fun svg(data: String): Path = PathParser().parsePathString(data).toPath()
 
-private const val GRID_GLYPH = "M5 3L19 3A2 2 0 0 1 21 5L21 19A2 2 0 0 1 19 21L5 21A2 2 0 0 1 3 19L3 5A2 2 0 0 1 5 3ZM3 9L21 9M3 15L21 15M9 3L9 21M15 3L15 21"
 private const val VIDEO_GLYPH = "M16 13L21.223 16.482A0.5 0.5 0 0 0 22 16.066L22 7.87A0.5 0.5 0 0 0 21.248 7.438L16 10.5M4 6L14 6A2 2 0 0 1 16 8L16 16A2 2 0 0 1 14 18L4 18" +
             "A2 2 0 0 1 2 16L2 8A2 2 0 0 1 4 6Z"
 private const val VIDEO_OFF_GLYPH = "M10.66 6L14 6A2 2 0 0 1 16 8L16 10.5L21.248 7.438A0.5 0.5 0 0 1 22 7.87L22 16.066M16 16A2 2 0 0 1 14 18L4 18A2 2 0 0 1 2 16L2 8A2 2 0 0 1 4 6L6 6M2 2" +
@@ -139,12 +137,6 @@ private fun PixelIcon(on: Boolean) {
             else drawRect(colour, at + Offset(0.6f, 0.6f), Size(3.8f, 3.8f), style = Stroke(1.2f))
         }
     } }
-}
-
-@Composable
-private fun GridIcon(on: Boolean) {
-    val colour = if (on) Am.Accent else Color.White
-    Canvas(Modifier.size(24.dp)) { units(24f) { drawPath(svg(GRID_GLYPH), colour, style = round(1.5f)) } }
 }
 
 @Composable

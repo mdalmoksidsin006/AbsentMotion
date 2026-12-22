@@ -85,7 +85,7 @@ internal fun DeskMediaViewer(kind: ExportKind, uris: List<Uri>, onClose: () -> U
         onDispose { DeskModals.open-- }
     }
     val video = kind == ExportKind.Video
-    val gif = kind == ExportKind.Gif
+    val gif = false
     var playing by remember { mutableStateOf(video) }
     var index by remember { mutableIntStateOf(0) }
     val toggle = { playing = !playing }

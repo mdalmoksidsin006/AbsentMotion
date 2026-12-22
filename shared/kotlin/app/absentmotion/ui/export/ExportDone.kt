@@ -12,7 +12,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -38,7 +37,7 @@ fun DoneScreen(kind: ExportKind, result: ExportResult, onClose: () -> Unit, stag
             Text(if (staged && !saved) "" else result.where, Modifier.heightIn(min = 18.dp), color = Am.OnDone.copy(alpha = 0.7f), fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.Center)
             result.verification?.takeUnless { it.ok }?.let { v ->
                 Text(
-                    verificationLine(v, still = kind == ExportKind.Frame || kind == ExportKind.FrameAs).text(), Modifier.padding(top = 2.dp),
+                    verificationLine(v, still = kind == ExportKind.Frame).text(), Modifier.padding(top = 2.dp),
                     color = Am.OnDoneAccent,
                     fontSize = 13.sp, textAlign = TextAlign.Center, maxLines = 3,
                 )
@@ -68,19 +67,14 @@ fun DoneScreen(kind: ExportKind, result: ExportResult, onClose: () -> Unit, stag
 
 @StringRes
 private fun saveLabel(kind: ExportKind) = when (kind) {
-    ExportKind.Gif -> R.string.export_save_gif
-    ExportKind.Frame, ExportKind.FrameAs -> R.string.export_save_image
+    ExportKind.Frame -> R.string.export_save_image
     else -> R.string.export_save_video
 }
 
 @StringRes
 internal fun shareLabel(kind: ExportKind) = when (kind) {
     ExportKind.Video -> R.string.export_share_video
-    ExportKind.Gif -> R.string.export_share_gif
-    ExportKind.Sequence -> R.string.export_share_sequence
-    ExportKind.Frame, ExportKind.FrameAs -> R.string.export_share_image
-    ExportKind.Xml -> R.string.export_share_xml
-    ExportKind.Package -> R.string.export_share
+    ExportKind.Frame -> R.string.export_share_image
     ExportKind.Audio -> R.string.export_share_audio
 }
 

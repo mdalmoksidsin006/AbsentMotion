@@ -230,7 +230,7 @@ object CrashLogs {
         this.app = app
         activities = app.getSystemService(ActivityManager::class.java)
         val code = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionCodeLong }.getOrDefault(0L)
-        about = "AbsentMotion ${versionName(app)} ($code)\n${systemName()}"
+        about = "HighXSin ${versionName(app)} ($code)\n${systemName()}"
         folder = File(app.filesDir, "crashlogs")
         publish()
         val chained = Thread.getDefaultUncaughtExceptionHandler()

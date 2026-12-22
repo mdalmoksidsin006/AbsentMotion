@@ -1,7 +1,6 @@
 package app.absentmotion.ui.editor
 
 import app.absentmotion.platform.readAtMost
-import app.absentmotion.ui.AppDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
@@ -37,7 +36,6 @@ import app.absentmotion.editor.alignClipTimes
 import app.absentmotion.editor.moveClipEdges
 import app.absentmotion.editor.split
 import app.absentmotion.model.canSplitAt
-import app.absentmotion.model.trimEndAt
 import app.absentmotion.model.trimStartAt
 import app.absentmotion.editor.trimChosen
 import app.absentmotion.editor.endChosenAtPlayhead
@@ -70,19 +68,15 @@ import app.absentmotion.editor.canPasteStyle
 import app.absentmotion.editor.pasteStyleOnChosen
 import app.absentmotion.editor.PastedStyle
 import app.absentmotion.editor.removeAudioOfChosen
+import app.absentmotion.editor.addAdjustment
 import app.absentmotion.editor.addCamera
-import app.absentmotion.editor.addLight
-import app.absentmotion.editor.addEmptyGroup
-import app.absentmotion.editor.addModel
 import app.absentmotion.editor.addNull
 import app.absentmotion.editor.alignSelection
 import app.absentmotion.editor.distributeSelection
 import app.absentmotion.editor.groupLayersCentred
 import app.absentmotion.editor.setParent
 import app.absentmotion.editor.setParentOfChosen
-import app.absentmotion.editor.unparentChildrenOf
 import app.absentmotion.ui.theme.Am
-import app.absentmotion.ui.theme.Swap
 import app.absentmotion.ui.theme.TilePress
 import app.absentmotion.ui.theme.Presence
 import app.absentmotion.ui.theme.presence
@@ -98,32 +92,17 @@ import android.provider.OpenableColumns
 import android.util.Log
 import android.widget.Toast
 import app.absentmotion.model.canAnimate
-import app.absentmotion.model.effects
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import app.absentmotion.R
 import app.absentmotion.editor.addSvg
-import app.absentmotion.library.ProjectStore
-import app.absentmotion.media.MAX_MODEL_BYTES
-import app.absentmotion.media.MODEL_HIGH_DETAIL_BUDGET
-import app.absentmotion.media.MODEL_TRIANGLE_BUDGET
-import app.absentmotion.media.ModelDetail
-import app.absentmotion.media.modelByteLimit
-import app.absentmotion.media.triangles
-import app.absentmotion.media.modelFiles
-import app.absentmotion.media.modelFileName
-import app.absentmotion.media.parseModel
 import app.absentmotion.model.importSvg
-import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import app.absentmotion.ui.HoldName
-import app.absentmotion.ui.home.DialogPill
 
 private val ItemShape = RoundedCornerShape(4.dp)
 
@@ -140,70 +119,21 @@ private fun ObjectTile(label: String, icon: ImageVector, modifier: Modifier, ena
     }
 }
 
-internal class ObjectImport(val reading: Boolean, val svg: () -> Unit, val model: () -> Unit)
-
-@Composable
-internal fun rememberObjectImport(state: EditorState): ObjectImport {
-    var reading by remember { mutableStateOf(false) }
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var asking by remember { mutableStateOf<Int?>(null) }
-    val models = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isNotEmpty()) scope.launch {
-            reading = true
-            val (note, count) = try { importModel(context, state, uris) } finally { reading = false }
-            if (count > MODEL_TRIANGLE_BUDGET && !ModelDetail.high) asking = count
-            else note?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
-        }
-    }
-    asking?.let { count ->
-        val simplified = stringResource(R.string.model_simplified, "$count", "$MODEL_HIGH_DETAIL_BUDGET")
-        AppDialog(
-            onDismissRequest = { asking = null }, title = { Text(stringResource(R.string.model_detail_ask_title)) },
-            text = { Text(stringResource(R.string.model_detail_ask_body, triangles(count), triangles(MODEL_TRIANGLE_BUDGET), triangles(MODEL_HIGH_DETAIL_BUDGET))) },
-            dismissButton = { DialogPill(stringResource(R.string.model_detail_keep, triangles(MODEL_TRIANGLE_BUDGET)), primary = false, editor = true) { asking = null } },
-            confirmButton = {
-                DialogPill(stringResource(R.string.model_detail_allow, triangles(MODEL_HIGH_DETAIL_BUDGET))) {
-                    asking = null
-                    state.settings.highDetailModels = true
-                    if (count > MODEL_HIGH_DETAIL_BUDGET) Toast.makeText(context, simplified, Toast.LENGTH_LONG).show()
-                }
-            },
-            containerColor = Am.Field, titleContentColor = Am.OnDark, textContentColor = Am.OnDark,
-        )
-    }
-    val svg = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch {
-            reading = true
-            try { state.importSvgFile(context, uri) } finally { reading = false }
-        }
-    }
-    return ObjectImport(reading, { svg.launch(arrayOf("image/svg+xml")) }) { models.launch(arrayOf("*/*")) }
-}
-
 @Composable
 internal fun ObjectPage(state: EditorState, modifier: Modifier) {
-    var picking by remember { mutableStateOf(false) }
     var speaking by remember { mutableStateOf(false) }
-    val import = rememberObjectImport(state)
-    Swap(picking, modifier, rise = 0.dp) { if (picking) ElementPicker(state, Modifier.fillMaxSize()) else ObjectTiles(state, import.reading, { picking = true }, import.svg, import.model) { speaking = true } }
+    Box(modifier) { ObjectTiles(state) { speaking = true } }
     if (speaking) VoiceSheet(state) { speaking = false }
 }
 
 @Composable
-private fun ObjectTiles(state: EditorState, reading: Boolean, pick: () -> Unit, importSvg: () -> Unit, importModel: () -> Unit, speak: () -> Unit) = BoxWithConstraints {
+private fun ObjectTiles(state: EditorState, speak: () -> Unit) = BoxWithConstraints {
     val tile = Modifier.size(minOf(70.dp, (maxWidth - 44.dp) / 4), 80.dp)
     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ObjectTile(stringResource(R.string.camera), PanelIcons.Camera, tile, enabled = !state.inGroup) { state.addCamera() }
-            ObjectTile(stringResource(R.string.light_layer), PanelIcons.Brightness, tile) { state.addLight() }
             ObjectTile(stringResource(R.string.structure_null), ChromeIcons.NullObject, tile) { state.addNull() }
-            ObjectTile(stringResource(R.string.structure_empty_group), SelectionIcons.Group, tile) { state.addEmptyGroup() }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ObjectTile(stringResource(R.string.structure_asset_project), ChromeIcons.AssetProject, tile, onClick = pick)
-            ObjectTile(stringResource(R.string.structure_import_svg), ChromeIcons.ImportSvg, tile, enabled = !reading, onClick = importSvg)
-            ObjectTile(stringResource(R.string.structure_3d_model), ChromeIcons.Model3d, tile, enabled = !reading, onClick = importModel)
+            ObjectTile(stringResource(R.string.structure_adjustment), ChromeIcons.Adjustment, tile) { state.addAdjustment() }
             ObjectTile(stringResource(R.string.text_to_speech), ChromeIcons.Captions, tile, onClick = speak)
         }
     }
@@ -252,64 +182,6 @@ internal suspend fun EditorState.importSvgFile(context: Context, uri: Uri) {
     addSvg(layer)
     if (result.skipped.isNotEmpty()) say(context.resources.getQuantityString(R.plurals.structure_svg_imported, result.shapes, result.shapes.toString(), result.skipped.joinToString(", ") { it.resolve(context) }))
 }
-
-private suspend fun importModel(context: Context, state: EditorState, picked: List<Uri>): Pair<String?, Int> =
-    withContext(Dispatchers.IO) {
-        val resolver = context.contentResolver
-        val names = picked.map { uri ->
-            modelFileName(resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
-                ?: uri.lastPathSegment ?: "model")
-        }
-        val main = names.indexOfFirst { it.substringAfterLast('.').lowercase() in setOf("obj", "glb", "gltf") }
-        if (main < 0) return@withContext context.getString(R.string.model_choose_file) to 0
-        val folder = File(ProjectStore(context).mediaDir(state.projectId), "model-${System.currentTimeMillis()}")
-        var added = false
-        try {
-            folder.mkdirs()
-            var total = 0L
-            val buffer = ByteArray(1 shl 16)
-            picked.forEachIndexed { i, uri ->
-                resolver.openInputStream(uri)?.use { input ->
-                    File(folder, names[i]).outputStream().use { out ->
-                        while (true) {
-                            val n = input.read(buffer)
-                            if (n < 0) break
-                            total += n
-                            if (total > MAX_MODEL_BYTES) throw ModelTooLarge()
-                            out.write(buffer, 0, n)
-                        }
-                    }
-                }
-            }
-            if (File(folder, names[main]).length() > modelByteLimit()) throw ModelTooLarge()
-            val uri = File(folder, names[main]).toURI().toString()
-            val (bytes, open) = modelFiles(resolver, uri)
-            val mesh = parseModel(names[main], bytes, open)
-            val count = mesh.triangleCount
-            val unpicked = mesh.materials.any { it.picture != null && !it.embedded && !it.found }
-            withContext(Dispatchers.Main) {
-                state.addModel(uri, names[main])
-                added = true
-                if (unpicked) state.panel = app.absentmotion.editor.EditorPanel.Textures
-            }
-            val budget = ModelDetail.budget.value
-            (if (count > budget) context.getString(R.string.model_simplified, "$count", "$budget") else null) to count
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            if (!added) folder.deleteRecursively()
-            throw e
-        } catch (_: ModelTooLarge) {
-            folder.deleteRecursively()
-            context.getString(R.string.model_too_large) to 0
-        } catch (e: Exception) {
-            folder.deleteRecursively()
-            context.getString(R.string.model_unreadable, e.message.orEmpty()) to 0
-        } catch (_: OutOfMemoryError) {
-            folder.deleteRecursively()
-            context.getString(R.string.model_too_large) to 0
-        }
-    }
-
-private class ModelTooLarge : Exception()
 
 @Composable
 internal fun MultiBar(state: EditorState, modifier: Modifier) {
@@ -369,11 +241,6 @@ internal fun MultiBar(state: EditorState, modifier: Modifier) {
                             val ids = layers.map { it.id }.toSet()
                             if (layers.any { it.canAnimate }) animation = ids
                             else Toast.makeText(context, context.resources.getQuantityString(R.plurals.multi_applied_count, 0, "0"), Toast.LENGTH_SHORT).show()
-                        }
-                        MenuRow(stringResource(R.string.multi_presets)) {
-                            closeMore()
-                            state.playing = false
-                            state.presetsOpen = true
                         }
                         val style = state.canPasteStyle
                         MenuRow(

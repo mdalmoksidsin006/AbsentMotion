@@ -59,8 +59,28 @@ class AudioPeaks(val data: ByteArray) {
         return best / 255f
     }
 
+    /**
+     * Beat strength of the slice [fromMs, toMs] for the timeline waveform:
+     * how much louder this slice suddenly is than the ~150ms right before it.
+     * A hard beat (big sudden jump) returns close to 1, a steady loud part or
+     * silence returns near 0, so the drawn peak rises only where a beat hits
+     * and rises higher the harder the beat is. A small share of the raw peak
+     * is kept so quiet audio still shows a faint shape.
+     */
+    fun beatPeak(fromMs: Double, toMs: Double): Float {
+        if (data.isEmpty()) return 0f
+        val here = peak(fromMs, toMs)
+        if (here <= 0f) return 0f
+        val before = peak(maxOf(0.0, fromMs - BEAT_LOOKBACK_MS), maxOf(0.0, fromMs - BIN_MS))
+        val jump = (here - before).coerceAtLeast(0f)
+        val beat = (jump * BEAT_GAIN).coerceIn(0f, 1f)
+        return maxOf(beat, here * 0.12f).coerceIn(0f, 1f)
+    }
+
     companion object {
         const val BIN_MS = 10
+        private const val BEAT_LOOKBACK_MS = 150.0
+        private const val BEAT_GAIN = 1.9f
     }
 }
 

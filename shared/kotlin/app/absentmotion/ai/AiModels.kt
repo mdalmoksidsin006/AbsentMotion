@@ -74,11 +74,11 @@ internal enum class AiModel(val folder: String, @StringRes val title: Int, val l
     CartoonMax("realesrgan-x4plus-anime", R.string.ai_model_cartoon_max, "Real-ESRGAN x4plus anime (BSD-3-Clause)", 5706.432, listOf(
         hosted("realesrgan-x4plus-anime.param", 30_290, "2b8fb6e0ae4d2d85704ca08c119a2f5ea40add4f2ecd512eb7f4cd44b6127ed4", MODEL_RELEASE_5),
         hosted("realesrgan-x4plus-anime.bin", 8_943_500, "fe01c269cfd10cdef8e018ab66ebe750cf79c7af4d1f9c16c737e1295229bacc", MODEL_RELEASE_5))),
-    Cutout("cutout-2", R.string.ai_model_cutout, "AbsentMotion cut-out (Apache-2.0)", 79.0, listOf(
+    Cutout("cutout-2", R.string.ai_model_cutout, "HighXSin cut-out (Apache-2.0)", 79.0, listOf(
         hosted(CUTOUT_PARAM_768, 19_350, "f5f6b00c7d7e313590c4150252bce38d292b51a77cc46f887175afe2a8577c48", MODEL_RELEASE_3),
         hosted(CUTOUT_PARAM_1024, 19_356, "12cbc7eb86afccbee2dbcd79bee799171ee4adcf4d59f1ff0e9278341885b262", MODEL_RELEASE_3),
         hosted("absent-cutout.bin", 64_875_088, "14d86bb8fa66fc57d900dcf8bba6c823008917bcf2db4207188ba844957acff7", MODEL_RELEASE_3))),
-    CutoutSmall("cutout-s1", R.string.cutout_standard, "AbsentMotion cut-out small (Apache-2.0)", 43.0, listOf(
+    CutoutSmall("cutout-s1", R.string.cutout_standard, "HighXSin cut-out small (Apache-2.0)", 43.0, listOf(
         hosted(CUTOUT_SMALL_PARAM, 15_590, "90f29adf857c2c206eb139389e80907c6873a5a89dc238efdfc5e1c11ceebf8b", MODEL_RELEASE_9),
         hosted("absent-cutout-s.bin", 16_815_884, "7f7faf281eb7e1f6e5382856f809ac9e7f082000d5d101cb553af5b3f58e51a2", MODEL_RELEASE_9))),
     Noise("deepfilternet3", R.string.ai_model_noise, "DPDFNet (Apache-2.0)", 0.35, listOf(

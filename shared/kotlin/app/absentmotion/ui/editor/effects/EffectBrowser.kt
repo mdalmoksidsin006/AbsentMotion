@@ -54,7 +54,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.absentmotion.ai.AiAction
 import app.absentmotion.ai.AiTools
-import app.absentmotion.ai.QUICK_SHARPEN
 import app.absentmotion.audio.AudioFx
 import app.absentmotion.audio.FxKind
 import app.absentmotion.audio.VoicePreset
@@ -81,7 +80,6 @@ import app.absentmotion.model.canAnimate
 import app.absentmotion.model.effectTargets
 import app.absentmotion.model.effects
 import app.absentmotion.model.isKeyframed
-import app.absentmotion.ui.editor.CaptionsSheet
 import app.absentmotion.ui.editor.PanelIcons
 import app.absentmotion.ui.editor.FavouriteStar
 import app.absentmotion.ui.editor.DropOrRise
@@ -282,7 +280,6 @@ private fun BrowserBody(state: EditorState, pickFile: () -> Unit) {
     val officialGroups = remember(officialPacks) { officialPackGroups(officialPacks) }
     var searching by remember { mutableStateOf(false) }
     var helpPage by remember { mutableStateOf<String?>(null) }
-    var captionClip by remember { mutableStateOf<Long?>(null) }
     var query by remember { mutableStateOf("") }
     var detail by remember { mutableStateOf(state.effectDetail?.let(catalog::find)) }
     LaunchedEffect(catalog) { detail = detail?.id?.let(catalog::find) }
@@ -636,12 +633,9 @@ private fun BrowserBody(state: EditorState, pickFile: () -> Unit) {
                 categoryPage != null -> catalog.listed(categoryPage).filter { !it.isAdded }.sortedBy { it.name.lowercase() }
                 else -> catalog.listed(category).sortedWith(compareBy({ it.isAdded }, { it.name.lowercase() }))
             }
-            val actions = if (app.absentmotion.platform.PlatformFeatures.ai && (searching || category == "ai")) AiAction.entries.filter { it.offered && (!audio || it == AiAction.Noise) && matchesSearch(query, stringResource(it.title), *it.aliases.toTypedArray()) } else emptyList()
+            val actions = if (app.absentmotion.platform.PlatformFeatures.ai && !audio && (searching || category == "ai")) AiAction.entries.filter { it.offered && matchesSearch(query, stringResource(it.title), *it.aliases.toTypedArray()) } else emptyList()
             val resultGrid = grids.getOrPut(if (searching) "search:$query" else creatorPage?.let { CreatorCategoryPrefix + it } ?: category.orEmpty()) { androidx.compose.foundation.lazy.grid.LazyGridState() }
             LazyVerticalGrid(if (deskLayout || twoPane) GridCells.Adaptive(120.dp) else GridCells.Fixed(3), Modifier.fillMaxSize().then(slide).deskScrollbar(resultGrid), resultGrid, contentPadding = PaddingValues(if (deskLayout) 16.dp else 10.dp)) {
-                if (app.absentmotion.platform.PlatformFeatures.ai && hasSound && (category == "ai" || searching && matchesSearch(query, context.getString(R.string.auto_captions)))) {
-                    item(key = "ai-captions") { AudioTile(stringResource(R.string.auto_captions), 5, true) { state.playing = false; captionClip = layer.id } }
-                }
                 if (!searching && folderCategories != null && packCategory == null) {
                     val names = catalog.categories.toMap()
                     items(folderCategories.entries.sortedBy { (key, _) -> catalog.categories.indexOfFirst { it.first == key }.let { if (it < 0) Int.MAX_VALUE else it } }.toList(), key = { "folder-${it.key}" }) { (key, effects) ->
@@ -791,12 +785,8 @@ private fun BrowserBody(state: EditorState, pickFile: () -> Unit) {
         }
     }
     AiVideoDialog(ai, state.scene)
-    AiNoiseDialog(ai)
     AiCutoutDialog(ai, state.scene)
-    AiRemoveDialog(ai, state.scene)
-    AiEnhanceDialog(ai, state.scene) { catalog.find(QUICK_SHARPEN)?.let(::pick) }
     AiProgressDialog(ai)
-    captionClip?.let { id -> CaptionsSheet(state, clipId = id) { captionClip = null; close() } }
 }
 
 internal val VoiceOrder = listOf(FxKind.HighPitch, FxKind.LowPitch, FxKind.Voice)

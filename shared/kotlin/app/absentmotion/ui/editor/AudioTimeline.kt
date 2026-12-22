@@ -53,8 +53,11 @@ internal fun DrawScope.drawAudioBar(outline: Path, layer: Layer, left: Float, ri
     outline.addRoundRect(RoundRect(from, top, to, bottom, CornerRadius(radius)))
     clipPath(outline) {
         drawRect(AudioBar, Offset(from, top), Size(to - from, bottom - top))
-        val centre = (top + bottom) / 2
-        drawLine(AudioWave.copy(alpha = 0.6f), Offset(from, centre), Offset(to, centre), 1.dp.toPx())
+        // Waveform lives only under the audio layer: a baseline along the
+        // bottom of the audio bar, with peaks rising from it where a beat
+        // hits (higher for a harder beat). See AudioPeaks.beatPeak.
+        val base = bottom - 2.dp.toPx()
+        drawLine(AudioWave.copy(alpha = 0.6f), Offset(from, base), Offset(to, base), 1.dp.toPx())
         val peaks = layer.node["src"]?.let { Waveforms.peaks(it) } ?: return@clipPath
         val timing = timingOf(layer)
         val loopFrom = layer.loopStart?.toDouble()
@@ -62,15 +65,15 @@ internal fun DrawScope.drawAudioBar(outline: Path, layer: Layer, left: Float, ri
         val outMs = layer.node["outTime"]?.finiteDouble() ?: Double.MAX_VALUE
         val span = (outMs - inMs).coerceAtLeast(1.0).takeIf { loopFrom != null && outMs != Double.MAX_VALUE }
         val column = 2.dp.toPx()
-        val room = (bottom - top) / 2 - 3.dp.toPx()
+        val room = (bottom - top) - 5.dp.toPx()
         var x = left + column * kotlin.math.floor((from - left) / column)
         while (x < to) {
             val raw = timing.mediaMs((x - left) / pxPerMs.toDouble())
             val a = span?.let { inMs + ((raw - inMs) % it + it) % it } ?: raw
             val b = a + timing.mediaMs((x + column - left) / pxPerMs.toDouble()) - raw
             if (a >= inMs && a < outMs) {
-                val half = max(0.5.dp.toPx(), peaks.peak(a, max(a, b)) * room)
-                drawLine(AudioWave, Offset(x + column / 2, centre - half), Offset(x + column / 2, centre + half), column * 0.6f)
+                val height = max(0.5.dp.toPx(), peaks.beatPeak(a, max(a, b)) * room)
+                drawLine(AudioWave, Offset(x + column / 2, base - height), Offset(x + column / 2, base), column * 0.6f)
             }
             x += column
         }

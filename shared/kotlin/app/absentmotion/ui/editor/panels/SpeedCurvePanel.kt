@@ -62,11 +62,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.absentmotion.R
-import app.absentmotion.ai.AiAction
-import app.absentmotion.ai.AiKind
-import app.absentmotion.ai.AiTools
-import app.absentmotion.ai.aiMarks
-import app.absentmotion.ai.withoutAiMark
 import app.absentmotion.editor.EditorState
 import app.absentmotion.editor.applySpeedCurve
 import app.absentmotion.model.CURVE_FASTEST
@@ -147,7 +142,7 @@ private fun CurveTile(label: String, points: List<CurvePoint>?, chosen: Boolean,
 }
 
 @Composable
-internal fun SpeedCurveEditor(state: EditorState, layer: Layer, ai: AiTools, base: List<CurvePoint>, close: () -> Unit, modifier: Modifier) {
+internal fun SpeedCurveEditor(state: EditorState, layer: Layer, base: List<CurvePoint>, close: () -> Unit, modifier: Modifier) {
     val timing = remember(layer.node) { VideoTiming(layer) }
     val span = remember(layer.node) { layer.curveSpan(timing) }
     val stored = remember(layer.node) { layer.speedCurve() ?: flatCurve(timing.speed(0.0)) }

@@ -54,6 +54,6 @@ internal fun ConvertImageScreen(onClose: () -> Unit) {
     }) {
         Spacer(Modifier.height(20.dp))
         PickCard(picked, unreadable, !work.running, R.string.tools_convert_pick) { picker.launch() }
-        if (done != null) ToolResult(done.result, if (done.result.frames > 1 || done.result.mime == PictureFormat.Gif.mime) ExportKind.Gif else ExportKind.FrameAs)
+        if (done != null) ToolResult(done.result, if (done.result.frames > 1 || done.result.mime == PictureFormat.Gif.mime) ExportKind.Frame else ExportKind.Frame)
     }
 }

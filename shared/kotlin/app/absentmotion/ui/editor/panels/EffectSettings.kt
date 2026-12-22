@@ -262,7 +262,7 @@ internal fun SectionBar(title: String, open: Boolean, on: Boolean?, enabled: Boo
     }
 }
 
-private val PieceEffects = setOf("scatter3d", "fracture3d", "particles")
+private val PieceEffects = setOf("fracture3d", "particles")
 
 @Composable
 internal fun MixPiecesRow(state: EditorState, layer: Layer, enabled: Boolean = true) {

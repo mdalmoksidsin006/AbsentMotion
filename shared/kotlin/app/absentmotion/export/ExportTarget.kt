@@ -48,7 +48,7 @@ class OpenExport(val fd: FileDescriptor, private val close: () -> Unit, private 
     }
 }
 
-const val AppFolder = "AbsentMotion"
+const val AppFolder = "HighXSin"
 
 const val MinFreeBytes = 32L shl 20
 
@@ -88,12 +88,8 @@ internal fun exportFolder(mime: String): String = when {
 
 internal fun ExportKind.outputMime(settings: ExportSettings): String = when (this) {
     ExportKind.Video -> settings.fixedFormat(app.absentmotion.platform.platformSdk).container.mime
-    ExportKind.Gif -> "image/gif"
     ExportKind.Audio -> settings.audioFormat.mime
     ExportKind.Frame -> ImageKind.Png.mime
-    ExportKind.FrameAs, ExportKind.Sequence -> settings.image.mime
-    ExportKind.Package -> "application/octet-stream"
-    ExportKind.Xml -> "text/xml"
 }
 
 internal fun exportSpaceAt(dir: File, location: String = dir.path, useParent: Boolean = true): ExportSpace =

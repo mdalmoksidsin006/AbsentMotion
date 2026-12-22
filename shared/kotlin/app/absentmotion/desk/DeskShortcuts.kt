@@ -141,9 +141,6 @@ enum class Shortcut(val group: Int, val label: Int, val defaults: List<MenuKey>,
     CopyEffects(R.string.history_edit, R.string.effects_copy_effects, emptyList()),
     PasteEffects(R.string.history_edit, R.string.effects_paste_effects, emptyList()),
     PasteStyle(R.string.history_edit, R.string.menu_paste_style, listOf(cmd(Key.V, alt = true))),
-    SplitIntoLayers(R.string.history_edit, R.string.split_layers_title, emptyList()),
-    BeatMarkers(R.string.history_edit, R.string.beat_markers_title, emptyList()),
-    BeatLink(R.string.history_edit, R.string.beat_link, emptyList()),
     PlayPause(R.string.desk_menu_playback, R.string.play_play, listOf(plain(Key.Spacebar))),
     PreviousFrame(R.string.desk_menu_playback, R.string.desk_previous_frame, listOf(plain(Key.DirectionLeft)), repeats = true),
     NextFrame(R.string.desk_menu_playback, R.string.desk_next_frame, listOf(plain(Key.DirectionRight)), repeats = true),
@@ -177,8 +174,6 @@ enum class Shortcut(val group: Int, val label: Int, val defaults: List<MenuKey>,
     SpeedPanel(R.string.desk_menu_view, R.string.edit_panel_time_remapping, emptyList()),
     VolumePanel(R.string.desk_menu_view, R.string.volume_volume, emptyList()),
     GraphEditor(R.string.desk_menu_view, R.string.desk_key_graph_editor, emptyList()),
-    Presets(R.string.desk_menu_view, R.string.presets, emptyList()),
-    ToggleGrid(R.string.desk_menu_view, R.string.desk_key_toggle_grid, emptyList()),
     CanvasZoomIn(R.string.desk_menu_view, R.string.desk_key_canvas_zoom_in, emptyList(), repeats = true),
     CanvasZoomOut(R.string.desk_menu_view, R.string.desk_key_canvas_zoom_out, emptyList(), repeats = true),
     CanvasReset(R.string.desk_menu_view, R.string.desk_key_canvas_reset, emptyList()),
@@ -216,10 +211,10 @@ object DeskShortcuts {
     }
 
     fun blocked(state: EditorState): Boolean =
-        app.absentmotion.ui.home.DeskModals.open > 0 || state.exportOpen || state.effectBrowserOpen || state.quickEffectsOpen || state.historyOpen || state.presetsOpen || state.cameraOpen ||
-            state.tutorialAnimation != null || state.toolOpen != 0 || state.userTool != null || state.pointsAsk != null ||
+        app.absentmotion.ui.home.DeskModals.open > 0 || state.exportOpen || state.effectBrowserOpen || state.quickEffectsOpen || state.historyOpen || state.cameraOpen ||
+            state.tutorialAnimation != null || state.pointsAsk != null ||
             (state.drawing != null && state.drawing !is app.absentmotion.editor.PointMode) || state.fullColor != null || state.keypad != null || state.easingHint || state.ungroupAsk ||
-            state.splitLayer != null || state.smoothSlowmoLayer != null || state.beatMarkersOpen || state.beatLinkOpen ||
+            state.beatMarkersOpen || state.beatLinkOpen ||
             app.absentmotion.ui.home.EmbedRequest.templateId != null
 
     private var wheelSum = 0f
@@ -378,21 +373,6 @@ object DeskShortcuts {
             }
             Shortcut.PasteEffects -> if (picked && EffectClipboard.effects.isNotEmpty()) state.pasteEffectsOnChosen() else return false
             Shortcut.PasteStyle -> if (state.canPasteStyle) state.stylePasteFeedback = state.pasteStyleOnChosen() else return false
-            Shortcut.SplitIntoLayers -> {
-                val layer = state.selectedLayer?.takeIf { it.mediaFill?.video == false } ?: return false
-                state.playing = false
-                state.splitLayer = layer.id
-            }
-            Shortcut.BeatMarkers -> {
-                if (state.selectedLayer?.soundUri == null) return false
-                state.playing = false
-                state.beatMarkersOpen = true
-            }
-            Shortcut.BeatLink -> {
-                if (state.selectedLayer?.soundUri == null) return false
-                state.playing = false
-                state.beatLinkOpen = true
-            }
             Shortcut.ToggleLoop -> state.settings.loopingPlay = !state.settings.loopingPlay
             Shortcut.TransformTool -> return state.openTransformTab(0)
             Shortcut.RotateTool -> return state.openTransformTab(1)
@@ -462,12 +442,6 @@ object DeskShortcuts {
                     state.openEasing(layer, ref)
                 }
             }
-            Shortcut.Presets -> {
-                if (!picked) return false
-                state.playing = false
-                state.presetsOpen = true
-            }
-            Shortcut.ToggleGrid -> state.gridMode = !state.gridMode
             Shortcut.CanvasZoomIn -> state.zoomStep(true)
             Shortcut.CanvasZoomOut -> state.zoomStep(false)
             Shortcut.CanvasReset -> state.resetCanvasView()

@@ -8,8 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -84,7 +82,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
@@ -161,8 +158,7 @@ internal val Aspects = listOf(
 internal const val CUSTOM = "custom"
 
 internal class Form(saved: NewProjectChoice, val titles: List<String>, val names: DefaultNames, initialElement: Boolean) {
-    var element by mutableStateOf(initialElement)
-    var name by mutableStateOf(names.of(initialElement, titles))
+    var name by mutableStateOf(names.of(false, titles))
     var aspect by mutableStateOf(saved.aspect)
     var resolution by mutableIntStateOf(saved.resolution)
     var customW by mutableStateOf(saved.customWidth.toString())
@@ -181,12 +177,6 @@ internal class Form(saved: NewProjectChoice, val titles: List<String>, val names
             val long = ((resolution * maxOf(a, b) / minOf(a, b).toDouble()) / 2).roundToInt() * 2
             return if (a >= b) long to resolution else resolution to long
         }
-
-    fun switchType(on: Boolean) {
-        if (on == element) return
-        if (name == names.of(element, titles)) name = names.of(on, titles)
-        element = on
-    }
 
     fun editWidth(text: String) {
         customW = text.filter(Char::isDigit).take(4)
@@ -232,9 +222,8 @@ internal class Form(saved: NewProjectChoice, val titles: List<String>, val names
 
     fun scene(): Scene {
         val (w, h) = size
-        val title = name.trim().ifEmpty { names.of(element, titles) }
-        val scene = Scene.create(title, w, h, fps, if (element) 0 else background)
-        return if (element) Scene(scene.node.with("type", "element")) else scene
+        val title = name.trim().ifEmpty { names.of(false, titles) }
+        return Scene.create(title, w, h, fps, background)
     }
 }
 
@@ -367,7 +356,7 @@ private fun SheetBody(form: Form, settings: AppSettings, card: Boolean, onClose:
         if (pinned) Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { ProjectFields(form, settings, card) }
         else ProjectFields(form, settings, card)
         Spacer(Modifier.height(12.dp))
-        AccentPill(stringResource(if (form.element) R.string.newproject_create_asset else R.string.newproject_create_project), Modifier.padding(horizontal = 32.dp).fillMaxWidth(), onClick = onCreate)
+        AccentPill(stringResource(R.string.newproject_create_project), Modifier.padding(horizontal = 32.dp).fillMaxWidth(), onClick = onCreate)
         Spacer(Modifier.height(if (card) 32.dp else 28.dp))
         if (!card) {
             Box(
@@ -387,8 +376,6 @@ private fun ColumnScope.ProjectFields(form: Form, settings: AppSettings, card: B
     val pages = if (PlatformFeatures.desktop) null else rememberPagerState { 1 + savedPages.size }
     val identity: @Composable ColumnScope.() -> Unit = {
         Spacer(Modifier.height(if (card) 12.dp else 30.dp))
-        TypeToggle(form)
-        Spacer(Modifier.height(35.dp))
         NameField(form)
         Spacer(Modifier.height(10.dp))
         if (pages == null) AspectRow(form) else BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -427,30 +414,6 @@ private fun ColumnScope.ProjectFields(form: Form, settings: AppSettings, card: B
     } else {
         identity()
         dimensions()
-    }
-}
-
-@Composable
-private fun TypeToggle(form: Form) {
-    val shift by androidx.compose.animation.core.animateFloatAsState(if (form.element) 1f else 0f, androidx.compose.animation.core.tween(220), label = "type")
-    BoxWithConstraints(Modifier.padding(horizontal = 32.dp).fillMaxWidth().height(44.dp).background(Am.Card, FieldShape).padding(3.dp)) {
-        val gap = 6.dp
-        val half = (maxWidth - gap) / 2
-        Box(Modifier.offset(x = (half + gap) * shift).width(half).fillMaxHeight().shadow(3.dp, FieldShape).background(Am.Navy, FieldShape))
-        Row(Modifier.fillMaxSize().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-            Segment(stringResource(R.string.newproject_segment_project), 1f - shift, !form.element, Modifier.weight(1f)) { form.switchType(false) }
-            Segment(stringResource(R.string.newproject_segment_asset), shift, form.element, Modifier.weight(1f)) { form.switchType(true) }
-        }
-    }
-}
-
-@Composable
-private fun Segment(text: String, selected: Float, chosen: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    Box(
-        modifier.fillMaxHeight().clip(FieldShape).selectable(selected = chosen, role = androidx.compose.ui.semantics.Role.Tab, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text, color = androidx.compose.ui.graphics.lerp(Am.Navy, Am.OnNavyAccent, selected), fontSize = 15.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -670,8 +633,8 @@ private fun FrameRateField(form: Form) {
 
 @Composable
 private fun BackgroundField(form: Form) {
-    val shown = if (form.element) Backgrounds.last() else Backgrounds.firstOrNull { it.argb == form.background } ?: Backgrounds.last()
-    DropdownField(stringResource(shown.name), enabled = !form.element, swatch = shown.argb, selected = Backgrounds.indexOf(shown)) { close ->
+    val shown = Backgrounds.firstOrNull { it.argb == form.background } ?: Backgrounds.last()
+    DropdownField(stringResource(shown.name), enabled = true, swatch = shown.argb, selected = Backgrounds.indexOf(shown)) { close ->
         Backgrounds.forEachIndexed { i, choice ->
             PickRow(stringResource(choice.name), swatch = choice.argb, divider = i < Backgrounds.lastIndex) { form.background = choice.argb; close() }
         }

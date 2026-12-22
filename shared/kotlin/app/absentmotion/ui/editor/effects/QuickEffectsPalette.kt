@@ -229,7 +229,7 @@ internal fun QuickEffectsPalette(state: EditorState, onDismiss: () -> Unit) {
             }
         }
         if (app.absentmotion.platform.PlatformFeatures.ai && !multi && query.isNotBlank()) {
-            AiAction.entries.filter { it.offered && (!audioOnly || it == AiAction.Noise) }.forEach { action ->
+            AiAction.entries.filter { it.offered && !audioOnly }.forEach { action ->
                 val title = aiLabels[action].orEmpty()
                 if (matchesSearch(query, title, aiCategoryName, *action.aliases.toTypedArray())) {
                     out.add(QuickEntry.AiTool(action, title, aiCategoryName, action.unavailable(layer) == null))
@@ -290,18 +290,6 @@ internal fun QuickEffectsPalette(state: EditorState, onDismiss: () -> Unit) {
             }
             is QuickEntry.AiTool -> {
                 val id = state.selectedId ?: return
-                if (entry.action == AiAction.Smooth) {
-                    state.playing = false
-                    state.smoothSlowmoLayer = id
-                    close()
-                    return
-                }
-                if (entry.action == AiAction.Split) {
-                    state.playing = false
-                    state.splitLayer = id
-                    close()
-                    return
-                }
                 QuickAiRequest.action = entry.action
                 QuickAiRequest.layerId = id
                 state.effectCategory = "ai"

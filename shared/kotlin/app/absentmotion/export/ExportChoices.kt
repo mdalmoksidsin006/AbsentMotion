@@ -38,7 +38,7 @@ private fun ExportSettings.fitAudio(): ExportSettings =
 private fun <T> choice(value: T, support: Support): Choice<T> =
     (support as? Support.Unsupported)?.takeIf { !it.sound }.let { Choice(value, it?.reason, it?.risky == true) }
 
-val SmoothedKinds = setOf(ExportKind.Video, ExportKind.Gif, ExportKind.Sequence)
+val SmoothedKinds = setOf(ExportKind.Video)
 
 fun exportRisks(kind: ExportKind, s: ExportSettings, support: Support): List<Risk> = listOfNotNull(
     Tier.risk(Feature.AiSmooth).takeIf { kind in SmoothedKinds && s.interpolation == FrameInterpolation.Ai },

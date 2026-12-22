@@ -172,11 +172,12 @@ fun Preview(state: EditorState, modifier: Modifier = Modifier, reserveEnd: Dp = 
             val budget = (2000.0 / state.scene.fps.coerceAtLeast(1)).coerceAtMost(66.7)
             val last = state.engine.lastRenderMs
             slow = if (last > budget) slow + 1 else 0
-            if (slow >= 4 && playDivisor < PreviewQuality.Quarter.divisor) { playDivisor *= 2; slow = 0 }
+            if (slow >= 4 && playDivisor < PreviewQuality.Eighth.divisor) { playDivisor *= 2; slow = 0 }
         }
     }
     val auto = state.settings.previewQuality == PreviewQuality.Auto
-    var autoDivisor by remember { mutableIntStateOf(1) }
+    // Auto starts lower on weak devices, then adapts to measured render time (1/1 when settled and fast).
+    var autoDivisor by remember { mutableIntStateOf(if (state.settings.weakComputer) PreviewQuality.Quarter.divisor else 1) }
     var autoSettled by remember { mutableStateOf(true) }
     LaunchedEffect(auto) {
         if (!auto) return@LaunchedEffect
@@ -191,7 +192,7 @@ fun Preview(state: EditorState, modifier: Modifier = Modifier, reserveEnd: Dp = 
             val budget = (1000.0 / state.scene.fps.coerceAtLeast(1)).coerceAtMost(33.4) * (if (state.playing) 1.5 else 2.5)
             val last = state.engine.lastRenderMs
             if (last > budget) { slow++; quick = 0 } else if (last * 3 < budget) { quick++; slow = 0 } else { slow = 0; quick = 0 }
-            if (slow >= 2 && autoDivisor < PreviewQuality.Quarter.divisor) { autoDivisor *= 2; slow = 0 }
+            if (slow >= 2 && autoDivisor < PreviewQuality.Eighth.divisor) { autoDivisor *= 2; slow = 0 }
             if (quick >= 6 && autoDivisor > 1) { autoDivisor /= 2; quick = 0 }
         }
     }
@@ -233,7 +234,7 @@ fun Preview(state: EditorState, modifier: Modifier = Modifier, reserveEnd: Dp = 
     }
     val baseView = if (size.width > 0) PreviewView(
         0, scale * quality, dx * quality, dy * quality, shownId, handles,
-        pixels = state.pixelMode, divisor = divisor, gridSpacing = if (state.gridMode) state.gridSpacing.toFloat() else 0f,
+        pixels = state.pixelMode, divisor = divisor,
         solo = state.soloMode, soloIds = selection, camera = state.cameraMode, guides = state.snapGuides, refPx = refPx * quality,
         accurateBlur = state.settings.fullMotionBlur || blurSettled, surfaceWidth = size.width,
     ) else null

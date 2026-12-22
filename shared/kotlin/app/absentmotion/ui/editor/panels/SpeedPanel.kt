@@ -29,7 +29,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,7 +42,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -59,11 +57,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.absentmotion.R
-import app.absentmotion.ai.AiAction
-import app.absentmotion.ai.AiKind
-import app.absentmotion.ai.AiTools
-import app.absentmotion.ai.aiMarks
-import app.absentmotion.ai.reverseMark
 import app.absentmotion.editor.EditorState
 import app.absentmotion.editor.freezeFrame
 import app.absentmotion.editor.retimeVideo
@@ -103,7 +96,6 @@ import app.absentmotion.model.tickSpeed
 import app.absentmotion.platform.BackHandler
 import app.absentmotion.ui.editor.PanelIcons
 import app.absentmotion.ui.editor.deskSp
-import app.absentmotion.ui.editor.effects.AiProgressDialog
 import app.absentmotion.ui.theme.Am
 import app.absentmotion.ui.theme.Swap
 import app.absentmotion.ui.theme.animatedColor
@@ -115,9 +107,6 @@ import app.absentmotion.ui.HoldName
 
 @Composable
 fun SpeedPanel(state: EditorState, layer: Layer, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val ai = remember(state, context, scope) { AiTools(context.applicationContext, state, scope) }
     val video = layer.mediaFill?.video == true
     var tab by remember(layer.id) { mutableIntStateOf(if (layer.remapped && video) 2 else 0) }
     var editing by remember(layer.id) { mutableStateOf<List<CurvePoint>?>(null) }
@@ -128,13 +117,13 @@ fun SpeedPanel(state: EditorState, layer: Layer, modifier: Modifier = Modifier) 
     }
     SideEffect { if (state.keyTarget != target) state.keyTarget = target }
     if (!layer.mediaTimed) {
-        NormalSpeed(state, layer, ai, modifier)
+        NormalSpeed(state, layer, modifier)
         return
     }
     BackHandler(editing != null) { editing = null }
     Swap(editing != null, modifier, rise = 0.dp) {
         val base = editing
-        if (base != null) SpeedCurveEditor(state, layer, ai, base, { editing = null }, Modifier.fillMaxSize())
+        if (base != null) SpeedCurveEditor(state, layer, base, { editing = null }, Modifier.fillMaxSize())
         else Column(Modifier.fillMaxSize()) {
             val locked = layer.remapped && video
             if (locked && tab != 2) SideEffect { tab = 2 }
@@ -143,12 +132,11 @@ fun SpeedPanel(state: EditorState, layer: Layer, modifier: Modifier = Modifier) 
                 when (tab) {
                     1 -> CurvePresets(state, layer, Modifier.fillMaxSize()) { editing = it }
                     2 -> RemapTime(state, layer, Modifier.fillMaxSize())
-                    else -> NormalSpeed(state, layer, ai, Modifier.fillMaxSize())
+                    else -> NormalSpeed(state, layer, Modifier.fillMaxSize())
                 }
             }
         }
     }
-    AiProgressDialog(ai)
 }
 
 @Composable
@@ -342,7 +330,7 @@ private class RemapGeo(width: Float, height: Float, pad: Float, private val top:
 }
 
 @Composable
-private fun NormalSpeed(state: EditorState, layer: Layer, ai: AiTools, modifier: Modifier) {
+private fun NormalSpeed(state: EditorState, layer: Layer, modifier: Modifier) {
     val timed = layer.mediaTimed
     val speed = remember(layer.node, state.sampleMs) { (if (timed) layer.videoTiming.let { it.speed(it.localMs(layer.speedKeyMs(state.sampleMs, state.scene.fps))) } else layer.layerSpeed()).coerceIn(SLOWEST_SPEED, FASTEST_SPEED) }
     val inside = state.sampleMs in (layer.startTime + 1) until layer.endTime
@@ -353,7 +341,6 @@ private fun NormalSpeed(state: EditorState, layer: Layer, ai: AiTools, modifier:
     val anchor = remember { IntArray(1) }
     val speedLabel = stringResource(R.string.a11y_speed)
     val secondsLabel = stringResource(R.string.speed_seconds)
-    val video = layer.mediaFill?.video == true && ai.running == null
     Column(modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
         if (timed) RetimeButtons(state, usable, Modifier.padding(horizontal = 15.dp).fillMaxWidth().height(36.dp))
         Row(Modifier.padding(horizontal = 15.dp).fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -366,7 +353,6 @@ private fun NormalSpeed(state: EditorState, layer: Layer, ai: AiTools, modifier:
         }
         StretchRow(state, layer, Modifier.padding(horizontal = 15.dp).fillMaxWidth().height(34.dp))
         if (timed) Row(Modifier.fillMaxWidth().height(34.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 15.dp), Arrangement.spacedBy(6.dp)) {
-            RampChip(stringResource(R.string.speed_reverse), video, layer.reverseMark != null) { state.playing = false; ai.apply(AiAction.Reverse) }
             RampChip(stringResource(R.string.speed_freeze_frame), inside, typed = true) { state.askNumber(secondsLabel, 2f, if (PlatformFeatures.desktop) "s" else "", 0.1f, 30f, confirm = true) { state.freezeFrame(it) } }
             RampChip(stringResource(R.string.speed_keep_pitch), layer.soundUri != null, layer.keepPitch) {
                 state.editSelected { it.copy(node = it.node.with("keepPitch", if (it.keepPitch) null else "true")) }

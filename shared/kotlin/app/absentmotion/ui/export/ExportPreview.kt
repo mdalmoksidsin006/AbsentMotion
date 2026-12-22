@@ -1,18 +1,14 @@
 package app.absentmotion.ui.export
 
 import android.os.Build
-import android.graphics.drawable.BitmapDrawable
 import app.absentmotion.platform.sampledBitmap
 import app.absentmotion.platform.scaledFrame
 import app.absentmotion.R
 import app.absentmotion.i18n.Ltr
 import androidx.compose.ui.res.stringResource
-import android.app.Activity
 import android.content.Context
 import android.graphics.ImageDecoder
 import android.graphics.SurfaceTexture
-import android.graphics.drawable.AnimatedImageDrawable
-import android.graphics.drawable.Drawable
 import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.net.Uri
@@ -20,7 +16,6 @@ import android.util.Log
 import android.provider.OpenableColumns
 import android.view.Surface
 import android.view.TextureView
-import android.widget.ImageView
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
@@ -41,56 +36,45 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.absentmotion.export.ExportDebug
 import app.absentmotion.export.ExportKind
-import app.absentmotion.export.ExportResult
 import app.absentmotion.ui.theme.Am
 import app.absentmotion.ui.theme.Motion
-import app.absentmotion.ui.theme.animatedColor
-import app.absentmotion.ui.theme.enterFade
-import app.absentmotion.ui.theme.presence
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -106,10 +90,8 @@ internal fun ExportMediaPreview(kind: ExportKind, uris: List<Uri>, large: Boolea
     if (uris.isEmpty()) return
     when(kind) {
         ExportKind.Video -> VideoPreview(uris.first(), large, onTap, window)
-        ExportKind.Gif -> GifPreview(uris.first())
-        ExportKind.Frame, ExportKind.FrameAs -> StillImage(uris.first())
-        ExportKind.Sequence -> SequencePreview(uris)
-        ExportKind.Package, ExportKind.Xml, ExportKind.Audio -> FilePreview(uris.first())
+        ExportKind.Frame -> StillImage(uris.first())
+        ExportKind.Audio -> FilePreview(uris.first())
     }
 }
 
@@ -137,56 +119,6 @@ private suspend fun loadImage(context: Context, uri: Uri): ImageBitmap? = withCo
             decoder.setTargetSampleSize(previewSample(maxOf(info.size.width, info.size.height)))
         } else sampledBitmap(MaxSide) { context.contentResolver.openInputStream(uri) })?.asImageBitmap()
     }.getOrNull()
-}
-
-@Composable
-private fun SequencePreview(uris: List<Uri>) {
-    var index by remember(uris) { mutableIntStateOf(0) }
-    val at = index.coerceIn(0, uris.lastIndex)
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxWidth()) { StillImage(uris[at]) }
-        Row(Modifier.fillMaxWidth().height(62.dp), verticalAlignment = Alignment.CenterVertically) {
-            StepButton(ExportIcons.Prev, stringResource(R.string.export_previous), at > 0) { index = at - 1 }
-            Text("${at + 1} / ${uris.size}", Modifier.weight(1f), color = Am.OnScrim, fontSize = 13.sp, textAlign = TextAlign.Center)
-            StepButton(ExportIcons.Next, stringResource(R.string.export_next), at < uris.lastIndex) { index = at + 1 }
-        }
-    }
-}
-
-@Composable
-private fun StepButton(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
-    Box(Modifier.size(62.dp).clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(icon, description, tint = animatedColor(if (enabled) Am.OnScrim else Dim))
-        HoldName(description)
-    }
-}
-
-@Composable
-private fun GifPreview(uri: Uri) {
-    val context = LocalContext.current
-    var drawable by remember { mutableStateOf<Drawable?>(null) }
-    LaunchedEffect(uri) {
-        drawable = withContext(Dispatchers.IO) {
-            runCatching {
-                if (Build.VERSION.SDK_INT >= 28) ImageDecoder.decodeDrawable(ImageDecoder.createSource(context.contentResolver, uri))
-                else sampledBitmap(MaxSide) { context.contentResolver.openInputStream(uri) }?.let { BitmapDrawable(context.resources, it) }
-            }.getOrNull()
-        }
-    }
-    DisposableEffect(drawable) {
-        val shown = drawable
-        onDispose { if (Build.VERSION.SDK_INT >= 28) (shown as? AnimatedImageDrawable)?.stop() }
-    }
-    AndroidView(
-        factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER } },
-        modifier = Modifier.fillMaxSize().fadeInWhen(drawable != null),
-        update = { v ->
-            if (v.drawable !== drawable) {
-                v.setImageDrawable(drawable)
-                if (Build.VERSION.SDK_INT >= 28) (drawable as? AnimatedImageDrawable)?.apply { repeatCount = AnimatedImageDrawable.REPEAT_INFINITE; start() }
-            }
-        },
-    )
 }
 
 @Composable

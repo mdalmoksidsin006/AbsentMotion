@@ -73,11 +73,11 @@ private val Drop = Look("location") { r, _, h, _ -> r.copyOf().also { it[1] -= 0
 
 private fun number(v: Float) = formatFloats(floatArrayOf(v))
 private fun overlay(color: String) = Fx("absent.solid", mapOf("amount" to (0f to 1f)), mapOf("color" to color, "blend" to number(0f)))
-private val BlurFx = Fx("absent.blur", mapOf("strength" to (0f to 60f)))
+private val BlurFx = Fx("absent.gaussianblur", mapOf("strength" to (0f to 0.3f)))
 private val ZoomBlurFx = Fx("absent.radialblur", mapOf("zoom" to (0f to 0.375f)))
 private val MotionBlurFx = Fx("absent.motionblur", mapOf("tune" to (0f to 1.4f)))
 private val SlideBlurFx = Fx("absent.directionalblur", mapOf("blurLength" to (0f to 180f)), mapOf("angle" to number(0f)))
-private fun FlipFx(turn: Map<String, Pair<Float, Float>>) = Fx("absent.flip", turn, mapOf("shading" to number(0f), "shine" to number(0f)))
+private fun FlipFx(turn: Map<String, Pair<Float, Float>>) = Fx("absent.rasterextrude", turn, mapOf("depth" to number(0.005f), "shading" to number(0f), "shine" to number(0f)))
 private val Stretch = Look("scale") { r, _, _, _ -> floatArrayOf(r[0] * 2.4f, r.getOrElse(1) { r[0] } * 0.55f) }
 
 object Animations {
@@ -98,7 +98,7 @@ object Animations {
         Motion("y-shake", R.string.motion_y_shake, Whip, listOf(slide(Dir.Up)),
             listOf(Fx("absent.autoshake", mapOf("magnitude" to (0f to 42f)), mapOf("frequency" to number(14f), "angle" to number(90f), "slack" to number(0.15f)))), MotionCategory.Shake),
         Motion("twitch", R.string.motion_twitch, EaseOut, listOf(scaled(0.86f, 1.14f), turn(-6f)),
-            listOf(Fx("absent.autoshake", mapOf("magnitude" to (0f to 28f)), mapOf("frequency" to number(16f))), Fx("absent.rgbsplit", mapOf("strength" to (0f to 0.18f)))), MotionCategory.Shake),
+            listOf(Fx("absent.autoshake", mapOf("magnitude" to (0f to 28f)), mapOf("frequency" to number(16f))), Fx("absent.chromaticzoomblur", mapOf("amount" to (0f to 0.18f)))), MotionCategory.Shake),
         Motion("hard-impact", R.string.motion_hard_impact, Overshoot, listOf(scaled(1.45f, 0.72f)),
             listOf(Fx("absent.autoshake", mapOf("magnitude" to (0f to 36f)), mapOf("frequency" to number(15f))), ZoomBlurFx), MotionCategory.Aggressive),
         Motion("flash-pop", R.string.motion_flash_pop, Overshoot, listOf(scaled(0.55f, 1.45f)),
@@ -106,7 +106,7 @@ object Animations {
         Motion("elastic-bounce", R.string.motion_elastic_bounce, Elastic, listOf(scaled(0.35f, 0.35f)), category = MotionCategory.Bounce),
         Motion("skew-bounce", R.string.motion_skew_bounce, Bouncy, listOf(turn(-14f), scaled(0.75f, 1.25f)), category = MotionCategory.Bounce),
         Motion("whip-zoom", R.string.motion_whip_zoom, Whip, listOf(scaled(0.25f, 2.2f)),
-            listOf(ZoomBlurFx, Fx("absent.smear", mapOf("length" to (0f to 160f)), mapOf("angle" to number(0f)))), MotionCategory.Blur),
+            listOf(ZoomBlurFx, Fx("absent.directionalblur", mapOf("blurLength" to (0f to 160f)), mapOf("angle" to number(0f)))), MotionCategory.Blur),
         Motion("impact-flash", R.string.motion_impact_flash, Overshoot, listOf(scaled(1.35f, 0.8f)),
             listOf(
                 Fx("absent.autoshake", mapOf("magnitude" to (0f to 40f)), mapOf("frequency" to number(14f), "angle" to number(0f), "slack" to number(0.15f))),
@@ -115,7 +115,7 @@ object Animations {
         Motion("gamma-punch", R.string.motion_gamma_punch, EaseOut, listOf(scaled(1.2f, 0.85f)),
             listOf(Fx("absent.exposure", mapOf("gamma" to (1f to 2.2f), "stops" to (0f to 0.4f)), mapOf("offset" to number(0f)))), MotionCategory.Light),
         Motion("blur-zoom", R.string.motion_blur_zoom, EaseOut, listOf(scaled(0.5f, 1.6f), Fade),
-            listOf(Fx("absent.blur", mapOf("strength" to (0f to 40f)))), MotionCategory.Blur),
+            listOf(Fx("absent.gaussianblur", mapOf("strength" to (0f to 0.2f)))), MotionCategory.Blur),
         Motion("focus", R.string.motion_focus, EaseOut, listOf(scaled(1.08f, 1.08f)), listOf(BlurFx), MotionCategory.Blur),
         Motion("blur-slide-left", R.string.motion_blur_slide_left, Whip, listOf(slide(Dir.Left)),
             listOf(SlideBlurFx, MotionBlurFx), MotionCategory.Blur),
@@ -124,7 +124,7 @@ object Animations {
         Motion("chroma-zoom", R.string.motion_chroma_zoom, Overshoot, listOf(scaled(0.6f, 1.5f)),
             listOf(Fx("absent.chromaticzoomblur", mapOf("amount" to (0f to 0.9f)))), MotionCategory.Blur),
         Motion("bulge-punch", R.string.motion_bulge_punch, Overshoot, listOf(scaled(0.9f, 1.1f)),
-            listOf(Fx("absent.bulge", mapOf("amount" to (0f to 0.8f)), mapOf("radius" to number(2.5f)))), MotionCategory.Warp),
+            listOf(Fx("absent.twirl", mapOf("strength" to (0f to 0.5f)), mapOf("radius" to number(1.2f)))), MotionCategory.Warp),
         Motion("spin-blur", R.string.motion_spin_blur, EaseOut, listOf(turn(180f), scaled(0.6f, 0.6f), Fade),
             listOf(Fx("absent.spinblur", mapOf("sweep" to (0f to 40f)))), MotionCategory.Blur),
         Motion("glow-burst", R.string.motion_glow_burst, EaseOut, listOf(scaled(0.8f, 1.2f), Fade),
@@ -133,13 +133,13 @@ object Animations {
             listOf(Fx("absent.exposure", mapOf("stops" to (0f to -3f)), mapOf("offset" to number(0f), "gamma" to number(1f)))), MotionCategory.Light),
         Motion("rgb-shake", R.string.motion_rgb_shake, Whip, emptyList(),
             listOf(
-                Fx("absent.rgbsplit", mapOf("strength" to (0f to 0.3f))),
+                Fx("absent.chromaticzoomblur", mapOf("amount" to (0f to 0.3f))),
                 Fx("absent.autoshake", mapOf("magnitude" to (0f to 36f)), mapOf("frequency" to number(15f), "slack" to number(0.15f))),
             ), MotionCategory.Shake),
         Motion("jitter", R.string.motion_jitter, EaseOut, emptyList(),
             listOf(Fx("absent.randomjitter", mapOf("magnitude" to (0f to 40f)), mapOf("frequency" to number(30f)))), MotionCategory.Shake),
         Motion("wave", R.string.motion_wave, EaseOut, listOf(Fade),
-            listOf(Fx("absent.wavewarp", mapOf("magnitude" to (0f to 18f)), mapOf("spacing" to number(40f)))), MotionCategory.Warp),
+            listOf(Fx("absent.ripple", mapOf("amplitude" to (0f to 18f)), mapOf("wavelength" to number(40f)))), MotionCategory.Warp),
         Motion("swing", R.string.motion_swing, Elastic, listOf(turn(-18f)), listOf(MotionBlurFx), MotionCategory.Bounce),
         Motion("color-pop", R.string.motion_color_pop, EaseOut, listOf(scaled(1.1f, 0.9f)),
             listOf(Fx("absent.saturationvibrance", mapOf("saturation" to (0f to -1f)), mapOf("vibrance" to number(1f)))), MotionCategory.Light),
@@ -161,16 +161,16 @@ object Animations {
                 ZoomBlurFx,
             ), MotionCategory.Aggressive),
         Motion("glitch", R.string.motion_glitch, EaseOut, emptyList(),
-            listOf(Fx("absent.glitch", mapOf("intensity" to (0f to 0.9f)), mapOf("blockHeight" to number(24f))), Fx("absent.rgbsplit", mapOf("strength" to (0f to 0.25f)))),
+            listOf(Fx("absent.glitch", mapOf("intensity" to (0f to 0.9f)), mapOf("blockHeight" to number(24f))), Fx("absent.chromaticzoomblur", mapOf("amount" to (0f to 0.25f)))),
             MotionCategory.Glitch),
         Motion("rgb-glitch", R.string.motion_rgb_glitch, Whip, emptyList(),
-            listOf(Fx("absent.rgbsplit", mapOf("strength" to (0f to 0.5f))), Fx("absent.randomjitter", mapOf("magnitude" to (0f to 30f)), mapOf("frequency" to number(30f)))),
+            listOf(Fx("absent.chromaticzoomblur", mapOf("amount" to (0f to 0.5f))), Fx("absent.randomjitter", mapOf("magnitude" to (0f to 30f)), mapOf("frequency" to number(30f)))),
             MotionCategory.Glitch),
         Motion("pixel-glitch", R.string.motion_pixel_glitch, EaseOut, emptyList(),
-            listOf(Fx("absent.pixelate", mapOf("blockSize" to (1f to 60f))), Fx("absent.glitch", mapOf("intensity" to (0f to 0.4f)), mapOf("blockHeight" to number(30f)))),
+            listOf(Fx("absent.mosaic", mapOf("cellSize" to (1f to 60f))), Fx("absent.glitch", mapOf("intensity" to (0f to 0.4f)), mapOf("blockHeight" to number(30f)))),
             MotionCategory.Glitch),
         Motion("block-glitch", R.string.motion_block_glitch, EaseOut, emptyList(),
-            listOf(Fx("absent.blocknoise", mapOf("strength" to (0f to 0.6f)), mapOf("blockSize" to number(40f)))), MotionCategory.Glitch),
+            listOf(Fx("absent.glitch", mapOf("intensity" to (0f to 0.6f)), mapOf("blockHeight" to number(40f)))), MotionCategory.Glitch),
         Motion("vhs-glitch", R.string.motion_vhs_glitch, EaseOut, emptyList(),
             listOf(
                 Fx("absent.vhs", mapOf("chroma" to (0f to 20f), "smear" to (0f to 6f), "scanlines" to (0f to 0.5f), "noise" to (0f to 0.6f),
@@ -297,14 +297,14 @@ enum class TransitionKind(val id: String, @StringRes val label: Int, val overlap
             }
             Glow -> pair(EaseInOut, fadeA, fadeB, listOf(Fx("absent.lightglow", mapOf("intensity" to (0f to 6f)), mapOf("threshold" to number(0.25f), "blur" to number(120f)))))
             Swirl -> pair(EaseInOut, emptyList(), fx = listOf(Fx("absent.twirl", mapOf("strength" to (0f to 0.5f)), mapOf("radius" to number(1.5f)))))
-            Pixelate -> pair(EaseInOut, emptyList(), fx = listOf(Fx("absent.pixelate", mapOf("blockSize" to (1f to 60f)))))
+            Pixelate -> pair(EaseInOut, emptyList(), fx = listOf(Fx("absent.mosaic", mapOf("cellSize" to (1f to 60f)))))
             Blur -> pair(EaseInOut, fadeA, fadeB, listOf(BlurFx))
-            WhipPan -> pair(Whip, listOf(slide(dir)), fx = listOf(Fx("absent.smear", mapOf("length" to (0f to 300f)), mapOf("angle" to number(0f)))))
-            Glitch -> pair(EaseOut, emptyList(), fx = listOf(Fx("absent.glitch", mapOf("intensity" to (0f to 1f))), Fx("absent.rgbsplit", mapOf("strength" to (0f to 0.3f)))))
+            WhipPan -> pair(Whip, listOf(slide(dir)), fx = listOf(Fx("absent.directionalblur", mapOf("blurLength" to (0f to 300f)), mapOf("angle" to number(0f)))))
+            Glitch -> pair(EaseOut, emptyList(), fx = listOf(Fx("absent.glitch", mapOf("intensity" to (0f to 1f))), Fx("absent.chromaticzoomblur", mapOf("amount" to (0f to 0.3f)))))
             Flash -> pair(EaseOut, emptyList(), fx = listOf(Fx("absent.exposure", mapOf("stops" to (0f to 4f)))))
             Shake -> pair(EaseOut, emptyList(), fx = listOf(Fx("absent.autoshake", mapOf("magnitude" to (0f to 48f)), mapOf("frequency" to number(14f)))))
             WhipPanShake -> pair(Whip, listOf(slide(dir)), fx = listOf(
-                Fx("absent.smear", mapOf("length" to (0f to 260f)), mapOf("angle" to number(0f))),
+                Fx("absent.directionalblur", mapOf("blurLength" to (0f to 260f)), mapOf("angle" to number(0f))),
                 Fx("absent.autoshake", mapOf("magnitude" to (0f to 28f)), mapOf("frequency" to number(15f))),
             ))
             ZoomPunch -> pair(Overshoot, listOf(scaled(0.45f, 1.9f)) + fadeA, listOf(scaled(0.45f, 1.9f)) + fadeB, listOf(ZoomBlurFx))
@@ -312,7 +312,7 @@ enum class TransitionKind(val id: String, @StringRes val label: Int, val overlap
                 listOf(Fx("absent.spinblur", mapOf("sweep" to (0f to 28f)))))
             GlitchSnap -> pair(EaseOut, emptyList(), fx = listOf(
                 Fx("absent.glitch", mapOf("intensity" to (0f to 0.9f))),
-                Fx("absent.rgbsplit", mapOf("strength" to (0f to 0.24f))),
+                Fx("absent.chromaticzoomblur", mapOf("amount" to (0f to 0.24f))),
                 Fx("absent.autoshake", mapOf("magnitude" to (0f to 22f)), mapOf("frequency" to number(16f))),
             ))
             FlashCut -> pair(EaseOut, fadeA, fadeB, listOf(Fx("absent.exposure", mapOf("stops" to (0f to 3.4f)))))

@@ -2,7 +2,6 @@ package app.absentmotion.ui.editor
 
 import app.absentmotion.ui.editor.panels.buttonLabel
 import app.absentmotion.ui.adaptive.deskLayout
-import app.absentmotion.platform.Toast
 import app.absentmotion.editor.StyleClipboard
 import app.absentmotion.editor.canPasteStyle
 import app.absentmotion.editor.pasteStyleOnChosen
@@ -55,15 +54,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import app.absentmotion.editor.MultiSelect
-import app.absentmotion.editor.openCrop
 import app.absentmotion.model.remapped
 import app.absentmotion.model.outlineShape
-import app.absentmotion.audio.soundUri
 import app.absentmotion.editor.canClip
 import app.absentmotion.editor.toggleClippingMask
 import app.absentmotion.editor.toggleIgnoreCamera
 import app.absentmotion.editor.canIgnoreCamera
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -120,16 +116,11 @@ import app.absentmotion.editor.isPlainGroup
 import app.absentmotion.editor.askUngroup
 import app.absentmotion.editor.canUngroup
 import app.absentmotion.editor.canPaste
-import app.absentmotion.editor.canSavePreset
-import app.absentmotion.editor.savePreset
-import app.absentmotion.library.PresetStore
-import app.absentmotion.library.SavedPreset
 import app.absentmotion.editor.changeSettings
 import app.absentmotion.editor.chosenLayers
 import app.absentmotion.editor.duplicateChosen
 import app.absentmotion.editor.pasteCount
 import app.absentmotion.editor.copySelected
-import app.absentmotion.editor.duplicateSelected
 import app.absentmotion.editor.extractAudio
 import app.absentmotion.editor.startTracking
 import app.absentmotion.editor.markIntroEnd
@@ -244,10 +235,6 @@ internal fun LayerMenu(state: EditorState, position: PopupPositionProvider = Rig
                 state.flip(horizontal = false)
                 onDismiss()
             }
-            if (media != null && !MultiSelect.active) MenuRow(stringResource(R.string.layer_tool_crop)) {
-                onDismiss()
-                state.openCrop()
-            }
             MenuRow(stringResource(R.string.menu_fit_to_canvas)) { scope.launch { state.compositionArea("fit"); onDismiss() } }
             MenuRow(stringResource(R.string.menu_fill_the_canvas)) { scope.launch { state.compositionArea("fill"); onDismiss() } }
             MenuRow(stringResource(R.string.menu_stretch_to_canvas)) { scope.launch { state.compositionArea("stretch"); onDismiss() } }
@@ -280,19 +267,6 @@ internal fun LayerMenu(state: EditorState, position: PopupPositionProvider = Rig
                     toggleProxy(context, video.uri, proxied)
                     onDismiss()
                 }
-            }
-        }
-        val beatLayer = state.selectedLayer
-        if (beatLayer?.soundUri != null && !MultiSelect.active) {
-            MenuRow(stringResource(R.string.menu_mark_beats)) {
-                state.playing = false
-                state.beatMarkersOpen = true
-                onDismiss()
-            }
-            MenuRow(stringResource(R.string.beat_link)) {
-                state.playing = false
-                state.beatLinkOpen = true
-                onDismiss()
             }
         }
         if (state.scene.bookmarks.isNotEmpty() && !MultiSelect.active) MenuRow(stringResource(R.string.menu_remove_all_bookmarks)) {
@@ -377,10 +351,8 @@ internal fun CopyPasteMenu(state: EditorState, below: Boolean = false, onDismiss
     val layer = state.selectedLayer
     val count = state.chosenLayers.size
     var styleOpen by remember { mutableStateOf(false) }
-    var saved by remember { mutableStateOf<SavedPreset?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    saved?.let { PresetSavedDialog(it, PresetStore(context), onDismiss); return }
     val snapshot = StyleClipboard.snapshot
     MenuPopup(position, onDismiss) {
         if (styleOpen && snapshot != null) {
@@ -403,19 +375,6 @@ internal fun CopyPasteMenu(state: EditorState, below: Boolean = false, onDismiss
             MenuRow(pluralStringResource(R.plurals.menu_duplicate_layers, count, count.toString()), enabled = count > 0, icon = ChromeIcons.Duplicate) {
                 state.duplicateChosen()
                 onDismiss()
-            }
-            MenuRow(stringResource(R.string.menu_save_preset), enabled = layer != null && canSavePreset(layer), icon = ChromeIcons.SavePreset) {
-                scope.launch {
-                    saved = try {
-                        state.savePreset(PresetStore(context))
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Toast.makeText(context, context.getString(R.string.preset_save_failed), Toast.LENGTH_LONG).show()
-                        null
-                    }
-                    if (saved == null) onDismiss()
-                }
             }
             MenuRow(
                 pluralStringResource(R.plurals.menu_copy_layers, count, count.toString()), enabled = count > 0, icon = ChromeIcons.Copy,

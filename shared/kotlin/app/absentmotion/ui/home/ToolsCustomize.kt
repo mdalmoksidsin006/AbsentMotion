@@ -350,7 +350,8 @@ private fun ProjectToolsEditor(order: List<String>, hidden: Set<String>, shown: 
     board.order = top + "|" + off
     val userTools = rememberUserTools().filter { "editor" in it.manifest.where && it.usable }
     Column(Modifier.fillMaxWidth().onPlaced { board.coords = it }) {
-        app.absentmotion.ui.editor.ProjectToolsPreview(Modifier.fillMaxWidth()) { columns ->
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val columns = maxOf(1, (maxWidth / 80.dp).toInt())
             drop.columns = columns
             BlockGrid(columns, 1, Modifier.fillMaxWidth().onPlaced { drop.grid = it }) {
                 top.forEach { id ->

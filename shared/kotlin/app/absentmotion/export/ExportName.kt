@@ -29,6 +29,6 @@ class ExportName(private val projectTitle: String) {
 }
 
 val ExportKind.randomNameAllowed: Boolean
-    get() = this == ExportKind.Video || this == ExportKind.Frame || this == ExportKind.FrameAs || this == ExportKind.Gif || this == ExportKind.Sequence
+    get() = this == ExportKind.Video || this == ExportKind.Frame
 
 private val nameRandom by lazy { SecureRandom() }
